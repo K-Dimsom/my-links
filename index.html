@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 링크</title>
+<meta name="theme-color" content="#f4f5f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="내 링크">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1b1d22; --sub:#6b7280; --line:#e5e7eb;
+  --accent:#3b5bdb; --accent-ink:#fff; --danger:#d9480f; --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.06);
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121316; --card:#1d1f24; --ink:#eceef2; --sub:#9aa1ad; --line:#2c2f36; --accent:#748ffc; --accent-ink:#0c0d10; --shadow:none}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px}
+body{min-height:100vh;padding-bottom:calc(96px + var(--safe-b))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:var(--ink)}
+.hidden{display:none!important}
+
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + var(--safe-t)) 18px 8px;display:flex;align-items:center;gap:8px}
+header h1{font-size:22px;margin:0;flex:1;letter-spacing:-.3px}
+.hbtn{height:36px;padding:0 12px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);font-size:14px;font-weight:600}
+.hbtn.on{background:var(--accent);color:var(--accent-ink)}
+#sync{font-size:12px;color:var(--sub);padding:0 18px 4px;min-height:18px}
+
+main{padding:0 12px}
+.banner{margin:6px 6px 14px;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start}
+.banner b{display:block;margin-bottom:2px}
+.banner .x{margin-left:auto;color:var(--sub);font-size:18px;line-height:1}
+.section{margin:4px 0 18px}
+.shead{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;font-size:13px;font-weight:700;color:var(--sub)}
+.shead .tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:10px;background:var(--line);color:var(--sub)}
+.shead .gedit{margin-left:auto;font-size:13px;color:var(--accent);font-weight:600;padding:4px 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:14px 6px;padding:10px 6px;background:var(--card);border-radius:18px;box-shadow:var(--shadow)}
+.empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:14px;padding:14px 0}
+.tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);position:relative;min-width:0;padding:2px}
+.tile:active .ico{transform:scale(.92)}
+.ico{width:56px;height:56px;border-radius:15px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;color:#fff;font-size:22px;transition:transform .12s;background:#eef0f3;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.ico img{width:34px;height:34px;object-fit:contain}
+.ico.emoji{font-size:30px}
+.lbl{font-size:12px;line-height:1.25;text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+.editing .tile.mine .ico{animation:wig .28s infinite alternate}
+.editing .tile.mine::after{content:"✎";position:absolute;top:-4px;right:6px;width:22px;height:22px;border-radius:11px;background:var(--accent);color:var(--accent-ink);font-size:12px;display:flex;align-items:center;justify-content:center}
+@keyframes wig{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.editing .tile.mine .ico{animation:none}}
+
+#fab{position:fixed;right:20px;bottom:calc(22px + var(--safe-b));width:60px;height:60px;border-radius:30px;background:var(--accent);color:var(--accent-ink);font-size:32px;line-height:1;box-shadow:0 6px 20px rgba(59,91,219,.35);z-index:6}
+
+/* bottom sheet */
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;opacity:0;pointer-events:none;transition:opacity .18s}
+#veil.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:20px 20px 0 0;padding:10px 18px calc(18px + var(--safe-b));max-height:88vh;overflow:auto;transform:translateY(105%);transition:transform .22s ease;max-width:560px;margin:0 auto}
+.sheet.show{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h2{font-size:18px;margin:4px 0 14px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+.inp{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.inp:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.sbtn{height:46px;padding:0 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap}
+.pbtn{width:100%;height:50px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:16px}
+.gbtn{width:100%;height:46px;border-radius:14px;background:var(--bg);font-weight:600;margin-top:8px}
+.dbtn{width:100%;height:46px;border-radius:14px;color:var(--danger);font-weight:600;margin-top:8px}
+.hint{font-size:12px;color:var(--sub);margin-top:6px;line-height:1.45}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;height:38px;border-radius:9px;font-size:14px;font-weight:600;color:var(--sub)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.colors{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.colors button{width:32px;height:32px;border-radius:16px}
+.colors button.on{outline:3px solid var(--ink);outline-offset:2px}
+.preview{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.code{font-size:26px;font-weight:800;letter-spacing:1px;text-align:center;padding:18px 8px;border-radius:14px;background:var(--bg);margin:4px 0 10px;user-select:all}
+
+#dlg{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:24px}
+#dlg .box{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:340px}
+#dlg .msg{font-size:16px;line-height:1.5;margin-bottom:14px;white-space:pre-line}
+#dlg .btns{display:flex;gap:8px;margin-top:14px}
+#dlg .btns button{flex:1;height:46px;border-radius:12px;font-weight:700;background:var(--bg)}
+#dlg .btns .ok{background:var(--accent);color:var(--accent-ink)}
+#dlg .btns .ok.danger{background:var(--danger);color:#fff}
+.install{background:var(--card);border-radius:14px;padding:14px 16px;margin:-12px 0 22px;font-size:14px;line-height:1.6;box-shadow:var(--shadow)}
+.install b{color:var(--accent)}
+/* welcome */
+#welcome{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;justify-content:center;overflow:auto;padding:24px 24px calc(24px + var(--safe-b));max-width:480px;margin:0 auto}
+#welcome .logo{width:84px;height:84px;border-radius:22px;margin-bottom:18px;box-shadow:var(--shadow)}
+#welcome h2{font-size:26px;margin:0 0 10px;letter-spacing:-.5px}
+#welcome p{color:var(--sub);line-height:1.6;margin:0 0 28px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(100px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:#1b1d22;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;opacity:0;transition:.2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.gitem{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.gitem .name{flex:1;font-weight:600}
+.gitem button{width:36px;height:36px;border-radius:10px;background:var(--bg)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>내 링크</h1>
+  <button class="hbtn" id="editBtn">편집</button>
+  <button class="hbtn" id="setBtn" aria-label="설정">⚙︎</button>
+</header>
+<div id="sync"></div>
+<main id="main"></main>
+<button id="fab" aria-label="링크 추가">+</button>
+
+<div id="veil"></div>
+
+<!-- 링크 추가/수정 -->
+<div class="sheet" id="linkSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2 id="lsTitle">링크 추가</h2>
+  <div class="field">
+    <label for="fUrl">주소</label>
+    <div class="row">
+      <input class="inp" id="fUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://...">
+      <button class="sbtn" id="pasteBtn">붙여넣기</button>
+    </div>
+  </div>
+  <div class="field">
+    <label for="fTitle">이름</label>
+    <input class="inp" id="fTitle" maxlength="30" placeholder="홈 화면에 보일 이름">
+    <div class="hint" id="titleHint"></div>
+  </div>
+  <div class="field">
+    <label>아이콘</label>
+    <div class="preview"><div class="ico" id="pvIco"></div>
+      <div class="seg" style="flex:1"><button data-mode="auto" class="on">자동</button><button data-mode="text">이모지·글자</button></div>
+    </div>
+    <div id="textIcon" class="hidden">
+      <input class="inp" id="fIcon" maxlength="4" placeholder="예: 🛒 또는 재고">
+      <div class="colors" id="colors"></div>
+    </div>
+  </div>
+  <div class="field">
+    <label for="fGroup">그룹</label>
+    <select class="inp" id="fGroup"></select>
+  </div>
+  <div id="moveRow" class="row hidden" style="margin-bottom:12px">
+    <button class="sbtn" style="flex:1" id="mvPrev">◀ 앞으로</button>
+    <button class="sbtn" style="flex:1" id="mvNext">뒤로 ▶</button>
+  </div>
+  <button class="pbtn" id="saveLink">저장</button>
+  <button class="dbtn hidden" id="delLink">이 링크 삭제</button>
+</div>
+
+<!-- 그룹 관리 -->
+<div class="sheet" id="groupSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2>그룹 관리</h2>
+  <div id="gList"></div>
+  <div class="row" style="margin-top:14px">
+    <input class="inp" id="gNew" maxlength="20" placeholder="새 그룹 이름">
+    <button class="sbtn" id="gAdd">추가</button>
+  </div>
+  <div class="hint">그룹을 지우면 안에 있던 링크는 첫 번째 그룹으로 옮겨져요.</div>
+  <button class="gbtn" id="gClose">닫기</button>
+</div>
+
+<!-- 설정 -->
+<div class="sheet" id="setSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h2>내 코드</h2>
+  <div class="code" id="myCode"></div>
+  <div class="row">
+    <button class="sbtn" style="flex:1" id="copyCode">복사</button>
+    <button class="sbtn" style="flex:1" id="shareCode">나에게 보내기</button>
+  </div>
+  <div class="hint">휴대폰을 바꾸거나 PC에서 쓸 때 이 코드를 넣으면 지금 목록을 그대로 이어서 써요. 코드를 캡처해 두세요.<br>코드를 아는 사람은 내 목록을 볼 수 있으니 다른 사람에게는 알려주지 마세요.</div>
+  <div class="field" style="margin-top:22px">
+    <label for="otherCode">다른 코드로 이어서 쓰기</label>
+    <div class="row">
+      <input class="inp" id="otherCode" placeholder="예: 사과-바다-1234" autocomplete="off">
+      <button class="sbtn" id="useCode">불러오기</button>
+    </div>
+    <div class="hint">불러오면 이 기기의 목록이 그 코드의 목록으로 바뀌어요.</div>
+  </div>
+  <button class="gbtn" id="openGroups">그룹 관리</button>
+  <button class="gbtn" id="installHelp">홈 화면에 앱으로 추가하는 법</button>
+  <button class="gbtn" id="setClose">닫기</button>
+</div>
+
+<!-- 첫 화면 -->
+<div id="welcome" class="hidden">
+  <img class="logo" src="icon-192.png" alt="">
+  <h2>자주 쓰는 링크를<br>앱처럼 한 번에</h2>
+  <p>가입 없이 바로 써요. 처음 쓰면 나만의 코드가 생기고, 휴대폰을 바꿔도 그 코드로 이어서 쓸 수 있어요.</p>
+  <div class="install hidden" id="welInstall"></div>
+  <button class="pbtn" id="startNew">처음 사용해요</button>
+  <button class="gbtn" id="startOld">코드가 있어요 (이어서 쓰기)</button>
+  <div id="oldBox" class="hidden" style="margin-top:14px">
+    <div class="row">
+      <input class="inp" id="welCode" placeholder="예: 사과-바다-1234" autocomplete="off">
+      <button class="sbtn" id="welLoad">불러오기</button>
+    </div>
+    <div class="hint" id="welHint"></div>
+  </div>
+</div>
+
+<div id="dlg" class="hidden"><div class="box"><div class="msg" id="dlgMsg"></div><input class="inp hidden" id="dlgInp" maxlength="20"><div class="btns"><button id="dlgNo">취소</button><button class="ok" id="dlgOk">확인</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+// ▼ 구글 Apps Script 웹앱 주소
+const API = '__API_URL__';
+
+const WORDS = ['사과','바다','하늘','구름','나무','별빛','노을','바람','호수','숲길','감귤','포도','딸기','수박','참외','자두','앵두','보리','국화','장미','튤립','민트','라임','레몬','토끼','고래','펭귄','여우','사슴','다람','참새','제비','두루','오리','판다','코알','연필','공책','풍선','우산','모자','장갑','양말','시계','안경','열쇠','종이','편지','기차','버스','배낭','등대','항구','섬마','언덕','들판','계곡','폭포','바위','모래','파도','햇살','달빛','새벽','아침','저녁','봄날','여름','가을','겨울','눈꽃','이슬','무지','은하','유성','지구','화성','목성','토성','혜성'];
+const COLORS = ['#3b5bdb','#1c7ed6','#0ca678','#37b24d','#f59f00','#f76707','#e03131','#d6336c','#ae3ec9','#495057'];
+const LS = {code:'ml_code', data:'ml_data', shared:'ml_shared', dirty:'ml_dirty', banner:'ml_banner'};
+
+let code = localStorage.getItem(LS.code) || '';
+let data = readJSON(LS.data) || null;
+let shared = readJSON(LS.shared) || [];
+let editing = false;
+let saveTimer = null, saving = false;
+
+function readJSON(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function $(id){ return document.getElementById(id); }
+function normCode(c){ return String(c||'').replace(/[^가-힣0-9]/g,''); }
+function fmtCode(c){ c = normCode(c); const m = c.match(/^([가-힣]+)(\d{4})$/); if(!m) return c; const w=m[1]; const h=Math.ceil(w.length/2); return w.slice(0,h)+'-'+w.slice(h)+'-'+m[2]; }
+function newCode(){ const a=WORDS[Math.floor(Math.random()*WORDS.length)]; let b; do{ b=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(b===a); return a+b+(1000+Math.floor(Math.random()*9000)); }
+function defaultData(){ return {v:1, groups:[{id:uid(), name:'자주 쓰는'}], links:[], updated:Date.now()}; }
+function safeUrl(u){ u=String(u||'').trim(); if(!u) return ''; if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) u='https://'+u; return /^https?:\/\//i.test(u)?u:''; }
+function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return ''; } }
+function guessTitle(u){ const h=hostOf(u); if(!h) return ''; const p=h.split('.'); const sub=['vercel','github','netlify','pages','web','firebaseapp','onrender','glitch','replit','streamlit','claude','lovable','bolt']; if(p.length>2 && sub.includes(p[p.length-2])) return p[0]; return p.length>1?p[p.length-2]:p[0]; }
+function colorFor(s){ let h=0; for(const ch of String(s)) h=(h*31+ch.codePointAt(0))>>>0; return COLORS[h%COLORS.length]; }
+function isEmoji(s){ return /\p{Extended_Pictographic}/u.test(s); }
+
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
+function setSync(msg){ $('sync').textContent = msg; }
+
+async function api(body){
+  if(!API || API.startsWith('__')) throw new Error('noapi');
+  const r = await fetch(API,{method:'POST', body:JSON.stringify(body)});
+  if(!r.ok) throw new Error('http '+r.status);
+  return r.json();
+}
+
+/* ---------- 앱 안 확인창 ---------- */
+function dialog({msg, input=null, ok='확인', cancel='취소', danger=false}){
+  return new Promise(res=>{
+    const d=$('dlg'), inp=$('dlgInp');
+    $('dlgMsg').textContent=msg; $('dlgOk').textContent=ok; $('dlgOk').classList.toggle('danger',danger);
+    $('dlgNo').textContent=cancel||''; $('dlgNo').classList.toggle('hidden', cancel===null);
+    inp.classList.toggle('hidden', input===null); inp.value = input||'';
+    d.classList.remove('hidden'); if(input!==null) setTimeout(()=>inp.focus(),50);
+    const done=v=>{ d.classList.add('hidden'); $('dlgOk').onclick=$('dlgNo').onclick=inp.onkeydown=null; res(v); };
+    $('dlgOk').onclick=()=>done(input===null?true:inp.value.trim());
+    $('dlgNo').onclick=()=>done(input===null?false:null);
+    inp.onkeydown=e=>{ if(e.key==='Enter') $('dlgOk').click(); };
+  });
+}
+function buzz(){ try{ navigator.vibrate && navigator.vibrate(15); }catch(e){} }
+
+/* ---------- 저장/동기화 ---------- */
+function persist(){
+  localStorage.setItem(LS.data, JSON.stringify(data));
+}
+function changed(){
+  data.updated = Date.now();
+  persist();
+  localStorage.setItem(LS.dirty,'1');
+  render();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(pushNow, 700);
+  setSync('저장 중…');
+}
+async function pushNow(){
+  if(!code || saving) { if(saving){ clearTimeout(saveTimer); saveTimer=setTimeout(pushNow,800);} return; }
+  saving = true;
+  const snapshot = data.updated;
+  try{
+    const res = await api({a:'save', code, data});
+    if(!res.ok) throw new Error(res.error);
+    if(data.updated === snapshot) localStorage.removeItem(LS.dirty);
+    setSync('저장됨 ✓');
+  }catch(e){
+    setSync(navigator.onLine ? '저장 실패, 잠시 후 다시 시도해요' : '오프라인: 연결되면 저장해요');
+    clearTimeout(saveTimer); saveTimer=setTimeout(pushNow, 8000);
+  }finally{ saving=false; }
+}
+async function pull(){
+  if(!code) return;
+  try{
+    const res = await api({a:'load', code});
+    if(res.shared){ shared = res.shared; localStorage.setItem(LS.shared, JSON.stringify(shared)); }
+    if(res.ok && res.data){
+      const dirty = localStorage.getItem(LS.dirty);
+      if(!dirty && (!data || (res.data.updated||0) > (data.updated||0))){ data = res.data; persist(); }
+      else if(dirty){ pushNow(); }
+    }else if(res.error==='notfound'){ pushNow(); }
+    if(!localStorage.getItem(LS.dirty)) setSync('');
+    render();
+  }catch(e){
+    setSync(navigator.onLine ? '' : '오프라인');
+  }
+}
+
+/* ---------- 화면 ---------- */
+function iconEl(link){
+  const d = document.createElement('div'); d.className='ico';
+  const txt = (link.i||'').trim();
+  const letterTile = ()=>{ d.innerHTML=''; d.classList.remove('emoji'); d.style.background = link.c || colorFor(link.t||link.u); d.textContent = Array.from(link.t||hostOf(link.u)||'?')[0].toUpperCase(); };
+  if(txt){
+    if(isEmoji(txt)){ d.classList.add('emoji'); d.style.background = link.c || '#eef0f3'; d.textContent = txt; }
+    else { d.style.background = link.c || colorFor(link.t||link.u); d.textContent = Array.from(txt).slice(0,2).join(''); d.style.fontSize = Array.from(txt).length>1?'17px':'22px'; }
+    return d;
+  }
+  const h = hostOf(link.u);
+  if(!h){ letterTile(); return d; }
+  const img = new Image(); img.alt=''; img.loading='lazy'; img.referrerPolicy='no-referrer';
+  img.onload = ()=>{ if(img.naturalWidth<=16) letterTile(); };
+  img.onerror = letterTile;
+  img.src = 'https://www.google.com/s2/favicons?sz=128&domain='+encodeURIComponent(h);
+  d.style.background='#fff';
+  d.appendChild(img);
+  return d;
+}
+function tileEl(link, mine){
+  const a = document.createElement('a');
+  a.className = 'tile'+(mine?' mine':'');
+  a.href = link.u; a.target='_blank'; a.rel='noopener';
+  a.appendChild(iconEl(link));
+  const l = document.createElement('div'); l.className='lbl'; l.textContent = link.t || hostOf(link.u);
+  a.appendChild(l);
+  if(mine){
+    a.addEventListener('click', e=>{ if(editing){ e.preventDefault(); openLink(link.id); } });
+    let pt; // 길게 누르면 수정
+    a.addEventListener('touchstart', ()=>{ pt=setTimeout(()=>{ pt=null; a._long=true; buzz(); openLink(link.id); }, 500); }, {passive:true});
+    a.addEventListener('touchend', e=>{ if(pt) clearTimeout(pt); if(a._long){ e.preventDefault(); a._long=false; } });
+    a.addEventListener('touchmove', ()=>{ if(pt) clearTimeout(pt); }, {passive:true});
+    a.addEventListener('contextmenu', e=>{ e.preventDefault(); });
+  }
+  return a;
+}
+function section(title, tag, links, mine, gid){
+  const s = document.createElement('section'); s.className='section';
+  const h = document.createElement('div'); h.className='shead';
+  const t = document.createElement('span'); t.textContent = title; h.appendChild(t);
+  if(tag){ const g=document.createElement('span'); g.className='tag'; g.textContent=tag; h.appendChild(g); }
+  if(mine && editing){ const b=document.createElement('button'); b.className='gedit'; b.textContent='그룹 관리'; b.onclick=()=>openSheet('groupSheet'); h.appendChild(b); }
+  s.appendChild(h);
+  const grid = document.createElement('div'); grid.className='grid';
+  links.forEach(l=>grid.appendChild(tileEl(l, mine)));
+  if(!links.length){ const e=document.createElement('div'); e.className='empty'; e.textContent = mine ? '+ 버튼으로 링크를 추가해 보세요' : '링크 없음'; grid.appendChild(e); }
+  s.appendChild(grid);
+  return s;
+}
+function render(){
+  const main = $('main'); main.innerHTML='';
+  document.body.classList.toggle('editing', editing);
+  $('editBtn').classList.toggle('on', editing);
+  $('editBtn').textContent = editing ? '완료' : '편집';
+  if(!data) return;
+  // 설치 안내
+  if(!isStandalone() && !localStorage.getItem(LS.banner)){
+    const b=document.createElement('div'); b.className='banner';
+    b.innerHTML = '<div><b>홈 화면에 추가해 보세요</b>'+installText()+'</div>';
+    const x=document.createElement('button'); x.className='x'; x.textContent='×'; x.onclick=()=>{ localStorage.setItem(LS.banner,'1'); render(); };
+    b.appendChild(x); main.appendChild(b);
+  }
+  // 공용
+  const sg = [];
+  shared.forEach(l=>{ let g=sg.find(x=>x.name===l.g); if(!g){ g={name:l.g, links:[]}; sg.push(g);} g.links.push(l); });
+  sg.forEach(g=>main.appendChild(section(g.name, '공용', g.links, false)));
+  // 내 링크
+  data.groups.forEach(g=>main.appendChild(section(g.name, '', data.links.filter(l=>l.g===g.id), true, g.id)));
+}
+
+/* ---------- 시트(모달) ---------- */
+let openId = null;
+function openSheet(id){
+  const was = openId;
+  document.querySelectorAll('.sheet.show').forEach(s=>s.classList.remove('show'));
+  $(id).classList.add('show'); $('veil').classList.add('show'); openId=id;
+  if(!was) history.pushState({sheet:1}, ''); // 안드로이드 뒤로가기로 닫기
+}
+function hideSheets(){ document.querySelectorAll('.sheet.show').forEach(s=>{ s.classList.remove('show'); s.style.transform=''; }); $('veil').classList.remove('show'); openId=null; if(document.activeElement) document.activeElement.blur(); }
+function closeSheets(){ if(openId && history.state && history.state.sheet) history.back(); else hideSheets(); }
+window.addEventListener('popstate', ()=>{ if(!$('dlg').classList.contains('hidden')) $('dlgNo').click(); if(openId) hideSheets(); });
+$('veil').onclick = closeSheets;
+// 아래로 쓸어내려 닫기
+document.querySelectorAll('.sheet').forEach(sh=>{
+  let y0=null, dy=0;
+  sh.addEventListener('touchstart', e=>{ if(sh.scrollTop>0 || e.target.closest('input,select,textarea,button')) { y0=null; return; } y0=e.touches[0].clientY; dy=0; }, {passive:true});
+  sh.addEventListener('touchmove', e=>{ if(y0===null) return; dy=Math.max(0, e.touches[0].clientY-y0); if(dy>0){ sh.style.transition='none'; sh.style.transform='translateY('+dy+'px)'; } }, {passive:true});
+  sh.addEventListener('touchend', ()=>{ if(y0===null) return; sh.style.transition=''; if(dy>90) closeSheets(); else sh.style.transform=''; y0=null; });
+});
+// 키보드가 올라오면 창을 그 위로
+if(window.visualViewport){
+  const fit=()=>{ const kb = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop); document.querySelectorAll('.sheet').forEach(s=>s.style.bottom = kb+'px'); };
+  visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit);
+}
+
+/* 링크 편집 */
+let cur = null; // 편집 중인 링크(복사본)
+let titleTouched = false;
+function fillGroups(sel){ const s=$('fGroup'); s.innerHTML=''; data.groups.forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.name; s.appendChild(o); }); const o=document.createElement('option'); o.value='__new'; o.textContent='+ 새 그룹 만들기'; s.appendChild(o); s.value = sel || data.groups[0].id; }
+function setMode(m){ document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on', b.dataset.mode===m)); $('textIcon').classList.toggle('hidden', m!=='text'); if(m==='auto'){ cur.i=''; } else if(!cur.i){ cur.i = Array.from(cur.t||'?')[0]; $('fIcon').value=cur.i; } updatePreview(); }
+function updatePreview(){ const p=$('pvIco'); const n=iconEl(cur); p.replaceWith(n); n.id='pvIco'; document.querySelectorAll('#colors button').forEach(b=>b.classList.toggle('on', b.dataset.c===(cur.c||''))); }
+function openLink(id, preset){
+  const ex = id && data.links.find(l=>l.id===id);
+  cur = ex ? {...ex} : {id:uid(), g:data.groups[0].id, t:'', u:'', i:'', c:''};
+  if(preset){ Object.assign(cur, preset); }
+  titleTouched = !!(ex || (preset && preset.t));
+  $('lsTitle').textContent = ex ? '링크 수정' : '링크 추가';
+  $('fUrl').value = cur.u; $('fTitle').value = cur.t; $('fIcon').value = cur.i; $('titleHint').textContent='';
+  fillGroups(cur.g);
+  $('delLink').classList.toggle('hidden', !ex);
+  $('moveRow').classList.toggle('hidden', !ex);
+  setMode(cur.i ? 'text':'auto');
+  openSheet('linkSheet');
+  if(!ex && !cur.u) setTimeout(()=>$('fUrl').focus(), 250);
+  if(!ex && cur.u && !titleTouched) fetchTitle(cur.u);
+}
+let titleReq = 0;
+async function fetchTitle(u){
+  const url = safeUrl(u); if(!url) return;
+  if(!titleTouched){ cur.t = guessTitle(url); $('fTitle').value = cur.t; updatePreview(); }
+  const my = ++titleReq;
+  $('titleHint').textContent = '사이트 이름 가져오는 중…';
+  try{
+    const r = await api({a:'title', url});
+    if(my!==titleReq) return;
+    $('titleHint').textContent='';
+    if(r.ok && r.title && !titleTouched){ cur.t = r.title.slice(0,30); $('fTitle').value = cur.t; updatePreview(); }
+  }catch(e){ if(my===titleReq) $('titleHint').textContent=''; }
+}
+$('fUrl').addEventListener('change', ()=>{ cur.u = safeUrl($('fUrl').value) || $('fUrl').value.trim(); fetchTitle(cur.u); updatePreview(); });
+$('fUrl').addEventListener('input', ()=>{ cur.u = $('fUrl').value.trim(); });
+$('fTitle').addEventListener('input', ()=>{ titleTouched=true; cur.t=$('fTitle').value.trim(); updatePreview(); });
+$('fIcon').addEventListener('input', ()=>{ cur.i=$('fIcon').value.trim(); updatePreview(); });
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+COLORS.forEach(c=>{ const b=document.createElement('button'); b.style.background=c; b.dataset.c=c; b.setAttribute('aria-label','색'); b.onclick=()=>{ cur.c=c; updatePreview(); }; $('colors').appendChild(b); });
+$('pasteBtn').onclick = async ()=>{
+  try{ const t = (await navigator.clipboard.readText()).trim(); const m=t.match(/https?:\/\/\S+/); $('fUrl').value = m?m[0]:t; cur.u=$('fUrl').value; fetchTitle(cur.u); }
+  catch(e){ toast('주소 칸을 길게 눌러 붙여넣어 주세요'); $('fUrl').focus(); }
+};
+$('fGroup').onchange = async ()=>{
+  if($('fGroup').value==='__new'){
+    const n = (await dialog({msg:'새 그룹 이름', input:''})||'').trim();
+    if(n){ const g={id:uid(), name:n.slice(0,20)}; data.groups.push(g); fillGroups(g.id); cur.g=g.id; }
+    else fillGroups(cur.g);
+  } else cur.g = $('fGroup').value;
+};
+$('saveLink').onclick = ()=>{
+  const url = safeUrl($('fUrl').value);
+  if(!url){ toast('주소를 확인해 주세요'); $('fUrl').focus(); return; }
+  cur.u = url; cur.t = $('fTitle').value.trim() || guessTitle(url); cur.g = $('fGroup').value==='__new'?data.groups[0].id:$('fGroup').value;
+  const i = data.links.findIndex(l=>l.id===cur.id);
+  if(i>=0) data.links[i] = cur; else data.links.push(cur);
+  closeSheets(); changed(); toast(i>=0?'수정했어요':'추가했어요');
+};
+$('delLink').onclick = async ()=>{
+  if(!await dialog({msg:'"'+(cur.t||cur.u)+'" 링크를 삭제할까요?', ok:'삭제', danger:true})) return;
+  data.links = data.links.filter(l=>l.id!==cur.id); closeSheets(); changed(); toast('삭제했어요');
+};
+function move(dir){
+  const same = data.links.filter(l=>l.g===cur.g);
+  const idx = same.findIndex(l=>l.id===cur.id); const to = idx+dir;
+  if(idx<0 || to<0 || to>=same.length) return;
+  const a = data.links.indexOf(same[idx]), b = data.links.indexOf(same[to]);
+  [data.links[a], data.links[b]] = [data.links[b], data.links[a]];
+  changed();
+}
+$('mvPrev').onclick=()=>move(-1); $('mvNext').onclick=()=>move(1);
+
+/* 그룹 */
+function renderGroups(){
+  const box=$('gList'); box.innerHTML='';
+  data.groups.forEach((g,i)=>{
+    const r=document.createElement('div'); r.className='gitem';
+    const n=document.createElement('span'); n.className='name'; n.textContent=g.name+'  ('+data.links.filter(l=>l.g===g.id).length+')'; r.appendChild(n);
+    const mk=(t,f,label)=>{ const b=document.createElement('button'); b.textContent=t; b.setAttribute('aria-label',label); b.onclick=f; r.appendChild(b); };
+    mk('↑',()=>{ if(i>0){ [data.groups[i-1],data.groups[i]]=[data.groups[i],data.groups[i-1]]; changed(); renderGroups(); } },'위로');
+    mk('↓',()=>{ if(i<data.groups.length-1){ [data.groups[i+1],data.groups[i]]=[data.groups[i],data.groups[i+1]]; changed(); renderGroups(); } },'아래로');
+    mk('✎',async()=>{ const v=(await dialog({msg:'그룹 이름', input:g.name})||'').trim(); if(v){ g.name=v.slice(0,20); changed(); renderGroups(); } },'이름 바꾸기');
+    mk('🗑',async()=>{ if(data.groups.length<2){ toast('그룹은 하나 이상 있어야 해요'); return; } if(!await dialog({msg:'"'+g.name+'" 그룹을 지울까요?\n안의 링크는 첫 번째 그룹으로 옮겨져요.', ok:'지우기', danger:true})) return; data.groups.splice(i,1); const first=data.groups[0].id; data.links.forEach(l=>{ if(l.g===g.id) l.g=first; }); changed(); renderGroups(); },'삭제');
+    box.appendChild(r);
+  });
+}
+$('gAdd').onclick=()=>{ const v=$('gNew').value.trim(); if(!v) return; data.groups.push({id:uid(), name:v.slice(0,20)}); $('gNew').value=''; changed(); renderGroups(); };
+$('gClose').onclick=closeSheets;
+const _open = openSheet;
+openSheet = function(id){ if(id==='groupSheet') renderGroups(); if(id==='setSheet') $('myCode').textContent=fmtCode(code); _open(id); };
+
+/* 설정 */
+$('setBtn').onclick=()=>openSheet('setSheet');
+$('setClose').onclick=closeSheets;
+$('openGroups').onclick=()=>openSheet('groupSheet');
+$('copyCode').onclick=async()=>{ try{ await navigator.clipboard.writeText(fmtCode(code)); toast('코드를 복사했어요'); }catch(e){ toast('코드를 길게 눌러 복사해 주세요'); } };
+$('shareCode').onclick=async()=>{ const text='[내 링크] 내 코드: '+fmtCode(code)+'\n'+location.href.split('#')[0]; if(navigator.share){ try{ await navigator.share({text}); }catch(e){} } else { try{ await navigator.clipboard.writeText(text); toast('복사했어요. 카톡 나와의 채팅에 붙여넣어 두세요'); }catch(e){} } };
+$('installHelp').onclick=()=>{ dialog({msg:installText().replace(/^<br>/,'').replace(/<br>/g,'\n').replace(/<[^>]+>/g,''), cancel:null}); };
+async function loadCode(input, hintEl){
+  const c = normCode(input);
+  if(!/^[가-힣]{4,8}\d{4}$/.test(c)){ hintEl ? hintEl.textContent='코드 형식을 확인해 주세요 (예: 사과-바다-1234)' : toast('코드 형식을 확인해 주세요'); return false; }
+  try{
+    const r = await api({a:'load', code:c});
+    if(!r.ok){ const m = r.error==='notfound'?'없는 코드예요. 다시 확인해 주세요':'불러오지 못했어요'; hintEl? hintEl.textContent=m : toast(m); return false; }
+    code=c; localStorage.setItem(LS.code,c);
+    data = r.data || defaultData(); persist(); localStorage.removeItem(LS.dirty);
+    if(r.shared){ shared=r.shared; localStorage.setItem(LS.shared, JSON.stringify(shared)); }
+    render(); toast('불러왔어요'); return true;
+  }catch(e){ const m='인터넷 연결을 확인해 주세요'; hintEl? hintEl.textContent=m : toast(m); return false; }
+}
+$('useCode').onclick=async()=>{ const v=$('otherCode').value; if(normCode(v)===code){ toast('지금 쓰는 코드예요'); return; } if(!await dialog({msg:'이 기기의 목록이 그 코드의 목록으로 바뀌어요. 계속할까요?', ok:'바꾸기'})) return; if(await loadCode(v)){ $('otherCode').value=''; closeSheets(); } };
+
+/* 첫 화면 */
+$('startNew').onclick=()=>{ code=newCode(); localStorage.setItem(LS.code, code); data=defaultData(); persist(); localStorage.setItem(LS.dirty,'1'); $('welcome').classList.add('hidden'); render(); pushNow(); pull(); setTimeout(()=>{ openSheet('setSheet'); toast('내 코드가 만들어졌어요. 캡처해 두세요'); }, 400); };
+$('startOld').onclick=()=>{ $('oldBox').classList.remove('hidden'); $('welCode').focus(); };
+$('welLoad').onclick=async()=>{ $('welHint').textContent='불러오는 중…'; if(await loadCode($('welCode').value, $('welHint'))) $('welcome').classList.add('hidden'); };
+
+/* 편집/추가 */
+$('editBtn').onclick=()=>{ editing=!editing; render(); if(editing) toast('바꿀 링크를 누르세요'); };
+$('fab').onclick=()=>openLink(null);
+
+/* 설치 */
+function isStandalone(){ return matchMedia('(display-mode: standalone)').matches || navigator.standalone===true; }
+function installText(){
+  const ua=navigator.userAgent;
+  if(/iPhone|iPad|iPod/.test(ua)) return '<br>사파리 아래쪽 <b style="display:inline">공유 버튼(□↑)</b> → <b style="display:inline">홈 화면에 추가</b>를 누르세요.<br>홈 화면에 추가한 뒤에는 그 아이콘으로 들어가서 코드를 한 번 더 넣어 주세요.';
+  if(/Android/.test(ua)) return '<br>크롬 오른쪽 위 <b style="display:inline">⋮ 메뉴</b> → <b style="display:inline">홈 화면에 추가</b> 또는 <b style="display:inline">앱 설치</b>를 누르세요.';
+  return '<br>휴대폰에서 이 주소를 열고 홈 화면에 추가하면 앱처럼 쓸 수 있어요.';
+}
+
+/* 공유로 들어온 링크 (안드로이드) */
+function sharedIn(){
+  const p = new URLSearchParams(location.search);
+  const raw = [p.get('url'), p.get('text'), p.get('title')].filter(Boolean).join(' ');
+  if(!raw) return null;
+  history.replaceState(null,'',location.pathname);
+  const m = raw.match(/https?:\/\/\S+/); if(!m) return null;
+  const t = (p.get('title')||'').trim();
+  return {u:m[0], t: t && !/https?:\/\//.test(t) ? t.slice(0,30) : ''};
+}
+
+/* 시작 */
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+const incoming = sharedIn();
+if(!code || !data){
+  $('welcome').classList.remove('hidden');
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !isStandalone()){
+    const w=$('welInstall'); w.classList.remove('hidden');
+    w.innerHTML='<b>아이폰은 먼저 홈 화면에 추가해 주세요</b><br>사파리 아래쪽 공유 버튼(□↑) → <b>홈 화면에 추가</b><br>그다음 홈 화면의 아이콘으로 들어와서 시작하면 돼요.';
+  }
+}else{
+  render(); pull();
+  if(incoming) openLink(null, incoming);
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && code && !openId) pull(); });
+window.addEventListener('online', ()=>{ if(localStorage.getItem(LS.dirty)) pushNow(); });
+</script>
+</body>
+</html>
