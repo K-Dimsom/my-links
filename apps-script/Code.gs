@@ -4,7 +4,8 @@
  * 시트 구성
  *  - "사용자" 탭: 개인 코드별 링크 목록 (앱이 자동으로 씀, 직접 고치지 마세요)
  *  - "공용" 탭 : 모든 사람 앱 맨 위에 뜨는 링크. 여기에 한 줄씩 적으면 됩니다.
- *               그룹 | 이름 | 주소 | 아이콘(이모지나 글자, 비워두면 자동)
+ *               그룹 | 이름 | 주소 | 아이콘(이모지나 글자, 비워두면 자동) | 본인 링크
+ *               "본인 링크" 칸에 '예'라고 적으면, 각 직원이 자기 개인 링크로 바꿔 쓰도록 앱에서 안내합니다.
  */
 
 var SHEET_USERS = '사용자';
@@ -40,7 +41,7 @@ function ensureSheets_(ss) {
   var shared = ss.getSheetByName(SHEET_SHARED);
   if (!shared) {
     shared = ss.insertSheet(SHEET_SHARED, 0);
-    shared.appendRow(['그룹', '이름', '주소', '아이콘']);
+    shared.appendRow(['그룹', '이름', '주소', '아이콘', '본인 링크']);
     shared.appendRow(['공용', '네이버', 'https://www.naver.com', '']);
     shared.setFrozenRows(1);
     shared.getRange('1:1').setFontWeight('bold');
@@ -114,13 +115,15 @@ function save_(sh, code, data) {
 function shared_(sheet) {
   var last = sheet.getLastRow();
   if (last < 2) return [];
-  var rows = sheet.getRange(2, 1, last - 1, 4).getDisplayValues();
+  var rows = sheet.getRange(2, 1, last - 1, 5).getDisplayValues();
   var out = [];
   rows.forEach(function (r) {
     var url = String(r[2] || '').trim();
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    out.push({ g: String(r[0] || '공용').trim() || '공용', t: String(r[1] || '').trim(), u: url, i: String(r[3] || '').trim() });
+    var item = { g: String(r[0] || '공용').trim() || '공용', t: String(r[1] || '').trim(), u: url, i: String(r[3] || '').trim() };
+    if (String(r[4] || '').trim()) item.p = 1; // 본인 링크로 바꿔 써야 하는 링크
+    out.push(item);
   });
   return out;
 }

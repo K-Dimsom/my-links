@@ -37,6 +37,10 @@ header h1{font-size:22px;margin:0;flex:1;letter-spacing:-.3px}
 main{padding:0 12px}
 .banner{margin:6px 6px 14px;padding:12px 14px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start}
 .banner b{display:block;margin-bottom:2px}
+.banner.notice{background:#fff4e6;color:#5c3b00;box-shadow:inset 0 0 0 1px #ffd8a8}
+@media (prefers-color-scheme:dark){.banner.notice{background:#3a2a12;color:#ffe8cc;box-shadow:inset 0 0 0 1px #6b4a1a}}
+.banner .nbtn{margin-top:8px;padding:8px 14px;border-radius:10px;background:#f76707;color:#fff;font-weight:700;font-size:14px}
+.tile.need::after{content:'!';position:absolute;top:0;left:calc(50% + 18px);width:18px;height:18px;border-radius:50%;background:#e03131;color:#fff;font:700 12px/18px sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 .banner .x{margin-left:auto;color:var(--sub);font-size:18px;line-height:1}
 .section{margin:4px 0 18px}
 .shead{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;font-size:13px;font-weight:700;color:var(--sub)}
@@ -246,12 +250,13 @@ function normCode(c){ return String(c||'').replace(/[^가-힣0-9]/g,''); }
 function fmtCode(c){ c = normCode(c); const m = c.match(/^([가-힣]+)(\d{4})$/); if(!m) return c; const w=m[1]; const h=Math.ceil(w.length/2); return w.slice(0,h)+'-'+w.slice(h)+'-'+m[2]; }
 function newCode(){ const a=WORDS[Math.floor(Math.random()*WORDS.length)]; let b; do{ b=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(b===a); return a+b+(1000+Math.floor(Math.random()*9000)); }
 
-function defaultData(){ return {v:1, groups:[{id:FAV, name:'즐겨찾기'},{id:uid(), name:'자주 쓰는'}], links:[], recent:[], updated:Date.now()}; }
+function defaultData(){ return {v:1, groups:[{id:FAV, name:'즐겨찾기'},{id:uid(), name:'자주 쓰는'}], links:[], recent:[], mine:{}, updated:Date.now()}; }
 function fixData(d){
   if(!d) return d;
   if(!Array.isArray(d.groups)) d.groups=[];
   if(!Array.isArray(d.links)) d.links=[];
   if(!Array.isArray(d.recent)) d.recent=[];
+  if(!d.mine || typeof d.mine!=='object' || Array.isArray(d.mine)) d.mine={}; // 공용 링크를 본인 링크로 바꾼 것
   const fi = d.groups.findIndex(g=>g.id===FAV);
   if(fi<0) d.groups.unshift({id:FAV, name:'즐겨찾기'});
   else if(fi>0) d.groups.unshift(d.groups.splice(fi,1)[0]);
@@ -259,6 +264,17 @@ function fixData(d){
   return d;
 }
 function defaultGroup(){ const g=data.groups.find(g=>g.id!==FAV); return g?g.id:FAV; }
+// 공용 링크 중 "본인 링크"로 바꿔 써야 하는 것: 저장한 본인 링크가 있으면 그걸 쓰고, 없으면 안내 표시
+function sharedView(l){ if(!l.p) return l; const m=data.mine[l.t]; return Object.assign({}, l, m?{u:m}:{need:1}); }
+async function setMine(l){
+  const cur = data.mine[l.t] || '';
+  const v = await dialog({msg:'"'+l.t+'"\n본인 개인 링크를 붙여 넣어 주세요.'+(cur?'\n(지우고 저장하면 처음 링크로 돌아가요)':''), input:cur, ok:'저장', cancel:'닫기', max:2000, ph:'https://…'});
+  if(v===null) return;
+  if(!v){ if(cur){ delete data.mine[l.t]; changed(); toast('처음 링크로 돌렸어요'); } return; }
+  const m = v.match(/https?:\/\/\S+/i); const u = m ? m[0] : safeUrl(v);
+  if(!u || !hostOf(u)){ toast('링크 주소가 아니에요. 다시 확인해 주세요'); return; }
+  data.mine[l.t] = u; changed(); buzz(); toast('본인 링크로 저장했어요');
+}
 function recordRecent(link){
   if(!data || !link || !link.u) return;
   const key=u=>String(u).replace(/^https?:\/\/(www\.)?/i,'').replace(/\/+$/,'').toLowerCase();
@@ -283,12 +299,12 @@ async function api(body){
 }
 
 /* ---------- 앱 안 확인창 ---------- */
-function dialog({msg, input=null, ok='확인', cancel='취소', danger=false}){
+function dialog({msg, input=null, ok='확인', cancel='취소', danger=false, max=20, ph=''}){
   return new Promise(res=>{
     const d=$('dlg'), inp=$('dlgInp');
     $('dlgMsg').textContent=msg; $('dlgOk').textContent=ok; $('dlgOk').classList.toggle('danger',danger);
     $('dlgNo').textContent=cancel||''; $('dlgNo').classList.toggle('hidden', cancel===null);
-    inp.classList.toggle('hidden', input===null); inp.value = input||'';
+    inp.classList.toggle('hidden', input===null); inp.maxLength = max; inp.placeholder = ph; inp.value = input||'';
     d.classList.remove('hidden'); if(input!==null) setTimeout(()=>inp.focus(),50);
     const done=v=>{ d.classList.add('hidden'); $('dlgOk').onclick=$('dlgNo').onclick=inp.onkeydown=null; res(v); };
     $('dlgOk').onclick=()=>done(input===null?true:inp.value.trim());
@@ -406,6 +422,7 @@ function tileEl(link, mine){
   a.addEventListener('contextmenu', e=>e.preventDefault());
   a.addEventListener('click', async e=>{
     if(suppressClick){ e.preventDefault(); suppressClick=false; return; }
+    if(link.p && (link.need || editing)){ e.preventDefault(); setMine(link); return; }
     if(editing){
       e.preventDefault();
       if(mine) openLink(link.id);
@@ -416,6 +433,7 @@ function tileEl(link, mine){
     }
     recordRecent(link);
   });
+  if(link.need) a.classList.add('need');
   if(mine){ a.dataset.id = link.id; initDrag(a); }
   return a;
 }
@@ -448,6 +466,15 @@ function render(){
     const x=document.createElement('button'); x.className='x'; x.textContent='×'; x.onclick=()=>{ localStorage.setItem(LS.banner,'1'); render(); };
     b.appendChild(x); main.appendChild(b);
   }
+  // 본인 링크로 바꿔야 하는 공용 링크 안내 (저장하면 사라짐)
+  const need = shared.filter(l=>l.p && !data.mine[l.t]);
+  if(need.length){
+    const b=document.createElement('div'); b.className='banner notice';
+    const w=document.createElement('div'); const bt=document.createElement('b'); bt.textContent='🔔 본인 링크로 바꿔 주세요'; w.appendChild(bt);
+    w.appendChild(document.createTextNode(need.map(l=>'"'+l.t+'"').join(', ')+' 링크는 각자 본인 개인 링크로 바꿔서 써야 해요. 본인 링크를 저장하면 이 안내는 사라져요.'));
+    const btn=document.createElement('button'); btn.className='nbtn'; btn.textContent= need.length>1 ? '"'+need[0].t+'" 바꾸기' : '본인 링크 넣기'; btn.onclick=()=>setMine(need[0]);
+    w.appendChild(document.createElement('br')); w.appendChild(btn); b.appendChild(w); main.appendChild(b);
+  }
   // 즐겨찾기
   const fav = data.groups.find(g=>g.id===FAV);
   main.appendChild(section('⭐ '+fav.name, '', data.links.filter(l=>l.g===FAV), true, FAV));
@@ -465,7 +492,7 @@ function render(){
   }
   // 공용
   const sg = [];
-  shared.forEach(l=>{ let g=sg.find(x=>x.name===l.g); if(!g){ g={name:l.g, links:[]}; sg.push(g);} g.links.push(l); });
+  shared.map(sharedView).forEach(l=>{ let g=sg.find(x=>x.name===l.g); if(!g){ g={name:l.g, links:[]}; sg.push(g);} g.links.push(l); });
   sg.forEach(g=>main.appendChild(section(g.name, g.name==='공용'?'':'공용', g.links, false)));
   // 내 링크
   data.groups.filter(g=>g.id!==FAV).forEach(g=>main.appendChild(section(g.name, '', data.links.filter(l=>l.g===g.id), true, g.id)));
