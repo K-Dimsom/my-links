@@ -1,5 +1,5 @@
 // 앱 화면을 저장해 두고, 인터넷이 느리거나 끊겨도 바로 열리게 함
-const CACHE = 'my-links-v12';
+const CACHE = 'my-links-v13';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

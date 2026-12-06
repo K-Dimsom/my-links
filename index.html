@@ -121,7 +121,7 @@ body.dragging .grid[data-gid]{outline:2px dashed var(--accent);outline-offset:-3
 .gitem button{width:36px;height:36px;border-radius:10px;background:var(--bg)}
 .gitem .gdot{width:28px;height:28px;border-radius:14px;flex:0 0 28px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
 .gcolors{padding:10px 0 12px;border-bottom:1px solid var(--line);margin-top:0}
-.colors .gcol{width:auto;padding:0 10px;font-size:12px;font-weight:700;color:#fff}
+.colors .gcol{width:auto;padding:0 10px;font-size:12px;font-weight:700;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -241,8 +241,17 @@ const API = 'https://script.google.com/macros/s/AKfycbxOLgHaXAFZw-B0TVExTcDpX2G3
 
 const WORDS = ['사과','바다','하늘','구름','나무','별빛','노을','바람','호수','숲길','감귤','포도','딸기','수박','참외','자두','앵두','보리','국화','장미','튤립','민트','라임','레몬','토끼','고래','펭귄','여우','사슴','다람','참새','제비','두루','오리','판다','코알','연필','공책','풍선','우산','모자','장갑','양말','시계','안경','열쇠','종이','편지','기차','버스','배낭','등대','항구','섬마','언덕','들판','계곡','폭포','바위','모래','파도','햇살','달빛','새벽','아침','저녁','봄날','여름','가을','겨울','눈꽃','이슬','무지','은하','유성','지구','화성','목성','토성','혜성'];
 const COLORS = ['#3b5bdb','#1c7ed6','#0ca678','#37b24d','#f59f00','#f76707','#e03131','#d6336c','#ae3ec9','#495057'];
-// 그룹 기본 색: 빨강·파랑·초록·보라·주황·청록·분홍·회색 순서로 돌아가며
+// 그룹 색 고르기 순서: 빨강·파랑·초록·보라·주황·청록·분홍·회색
 const GROUP_COLORS = ['#e03131','#1c7ed6','#37b24d','#ae3ec9','#f76707','#0ca678','#d6336c','#495057'];
+// 링크 기본 색: 링크마다 서로 다른 색이 고르게 돌아가며 (회색 제외)
+const AUTO_COLORS = ['#e03131','#1c7ed6','#37b24d','#ae3ec9','#f76707','#0ca678','#d6336c','#3b5bdb','#f59f00'];
+function nextAutoColor(d){
+  const cnt = AUTO_COLORS.map(c=>d.links.filter(l=>l.ac===c).length);
+  const last = d.links.length ? d.links[d.links.length-1].ac : '';
+  let best=-1; AUTO_COLORS.forEach((c,i)=>{ if(c===last && AUTO_COLORS.length>1) return; if(best<0 || cnt[i]<cnt[best]) best=i; });
+  return AUTO_COLORS[best];
+}
+function ensureAutoColors(d){ d.links.forEach(l=>{ if(!l.ac) l.ac = nextAutoColor(d); }); }
 const FAV = 'fav';
 const LS = {code:'ml_code', data:'ml_data', shared:'ml_shared', dirty:'ml_dirty', banner:'ml_banner', backup:'ml_backup'};
 
@@ -274,7 +283,9 @@ function fixData(d){
   if(fi>=0) d.groups.splice(fi,1); // 예전 "즐겨찾기 그룹" → fav 목록으로
   if(d.v!==2){ d.groups.forEach(g=>{ if(g.name==='자주 쓰는') g.name='저장된 페이지'; }); d.v=2; }
   if(!d.groups.length) d.groups.push({id:uid(), name:'저장된 페이지'});
-  d.groups.forEach((g,i)=>{ if(!g.c) g.c = GROUP_COLORS[i%GROUP_COLORS.length]; }); // 그룹마다 고유 색
+  // 그룹 색은 직접 고른 것(col)만. 예전에 자동으로 붙은 c는 지움 → 링크마다 다른 색
+  d.groups.forEach(g=>{ delete g.c; });
+  ensureAutoColors(d);
   const first = d.groups[0].id;
   d.links.forEach(l=>{ if(l.g===FAV && !d.fav.includes(l.id)) d.fav.push(l.id); if(!d.groups.some(g=>g.id===l.g)) l.g=first; });
   d.fav = d.fav.filter((id,i,a)=>a.indexOf(id)===i && d.links.some(l=>l.id===id));
@@ -332,12 +343,13 @@ function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,''); }catch
 function guessTitle(u){ const h=hostOf(u); if(!h) return ''; const p=h.split('.'); const sub=['vercel','github','netlify','pages','web','firebaseapp','onrender','glitch','replit','streamlit','claude','lovable','bolt']; if(p.length>2 && sub.includes(p[p.length-2])) return p[0]; return p.length>1?p[p.length-2]:p[0]; }
 function shortTitle(t){ t=String(t||'').trim(); const parts=t.split(/\s+[·|\-–—:]\s+/).map(x=>x.trim()).filter(Boolean); let r=parts[0]||t; if(r.length<2 && parts[1]) r=parts[1]; return r.slice(0,20); }
 // 아이콘 색: 아이콘에 직접 고른 색 > 그룹 색
-function groupColor(gid){ if(!data) return ''; const i=data.groups.findIndex(g=>g.id===gid); return i<0 ? '' : (data.groups[i].c || GROUP_COLORS[i%GROUP_COLORS.length]); }
+function groupColor(gid){ if(!data) return ''; const g=data.groups.find(x=>x.id===gid); return (g && g.col) || ''; }
 function iconColor(link){
   if(link.c) return link.c;
   let g = link.g;
-  if(!g && data && link.u){ const x=data.links.find(l=>urlKey(l.u)===urlKey(link.u)); if(x){ if(x.c) return x.c; g=x.g; } } // 최근 기록
-  return groupColor(g) || colorFor(link.t||link.u);
+  let ac = link.ac;
+  if(!g && data && link.u){ const x=data.links.find(l=>urlKey(l.u)===urlKey(link.u)); if(x){ if(x.c) return x.c; g=x.g; ac=x.ac; } } // 최근 기록
+  return groupColor(g) || ac || colorFor(link.t||link.u);
 }
 function colorFor(s){ let h=0; for(const ch of String(s)) h=(h*31+ch.codePointAt(0))>>>0; return COLORS[h%COLORS.length]; }
 function isEmoji(s){ return /\p{Extended_Pictographic}/u.test(s); }
@@ -373,6 +385,7 @@ function persist(){
   localStorage.setItem(LS.data, JSON.stringify(data));
 }
 function changed(){
+  ensureAutoColors(data);
   data.updated = Date.now();
   persist();
   localStorage.setItem(LS.dirty,'1');
@@ -657,10 +670,10 @@ let curFav = false;
 let titleTouched = false;
 function fillGroups(sel){ const s=$('fGroup'); s.innerHTML=''; data.groups.forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.name; s.appendChild(o); }); const o=document.createElement('option'); o.value='__new'; o.textContent='+ 새 그룹 만들기'; s.appendChild(o); s.value = sel || data.groups[0].id; }
 function setMode(m){ document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on', b.dataset.mode===m)); $('textIcon').classList.toggle('hidden', m!=='text'); if(m==='auto'){ cur.i=''; } else if(!cur.i){ cur.i = Array.from(cur.t||'?')[0]; $('fIcon').value=cur.i; } updatePreview(); }
-function updatePreview(){ const p=$('pvIco'); const n=iconEl(cur); p.replaceWith(n); n.id='pvIco'; const gc=document.querySelector('#colors .gcol'); if(gc){ gc.style.background=groupColor(cur.g)||'#868e96'; } document.querySelectorAll('#colors button').forEach(b=>b.classList.toggle('on', b.dataset.c===(cur.c||''))); }
+function updatePreview(){ const p=$('pvIco'); const n=iconEl(cur); p.replaceWith(n); n.id='pvIco'; const gc=document.querySelector('#colors .gcol'); if(gc){ gc.style.background=groupColor(cur.g)||cur.ac||'#868e96'; } document.querySelectorAll('#colors button').forEach(b=>b.classList.toggle('on', b.dataset.c===(cur.c||''))); }
 function openLink(id, preset){
   const ex = id && data.links.find(l=>l.id===id);
-  cur = ex ? {...ex} : {id:uid(), g:defaultGroup(), t:'', u:'', i:'', c:''};
+  cur = ex ? {...ex} : {id:uid(), g:defaultGroup(), t:'', u:'', i:'', c:'', ac:nextAutoColor(data)};
   curFav = ex ? isFav(ex.id) : true; // 새 링크는 즐겨찾기에 자동으로
   if(preset){ Object.assign(cur, preset); }
   titleTouched = !!(ex || (preset && preset.t));
@@ -699,7 +712,7 @@ function iconHint(){
 }
 $('fIcon').addEventListener('input', ()=>{ cur.i=$('fIcon').value.trim(); updatePreview(); iconHint(); });
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-{ const b=document.createElement('button'); b.className='gcol'; b.dataset.c=''; b.textContent='그룹 색'; b.setAttribute('aria-label','그룹 색 따르기'); b.onclick=()=>{ cur.c=''; updatePreview(); }; $('colors').appendChild(b); }
+{ const b=document.createElement('button'); b.className='gcol'; b.dataset.c=''; b.textContent='자동'; b.setAttribute('aria-label','자동 색'); b.onclick=()=>{ cur.c=''; updatePreview(); }; $('colors').appendChild(b); }
 COLORS.forEach(c=>{ const b=document.createElement('button'); b.style.background=c; b.dataset.c=c; b.setAttribute('aria-label','색'); b.onclick=()=>{ cur.c=c; updatePreview(); }; $('colors').appendChild(b); });
 $('pasteBtn').onclick = async ()=>{
   try{ const t = (await navigator.clipboard.readText()).trim(); const m=t.match(/https?:\/\/\S+/); $('fUrl').value = m?m[0]:t; cur.u=$('fUrl').value; fetchTitle(cur.u); }
@@ -710,7 +723,7 @@ $('favBtn').onclick = ()=>{ curFav = !curFav; updateFav(); };
 $('fGroup').onchange = async ()=>{
   if($('fGroup').value==='__new'){
     const n = (await dialog({msg:'새 그룹 이름', input:''})||'').trim();
-    if(n){ const g={id:uid(), name:n.slice(0,20), c:GROUP_COLORS[data.groups.length%GROUP_COLORS.length]}; data.groups.push(g); fillGroups(g.id); cur.g=g.id; }
+    if(n){ const g={id:uid(), name:n.slice(0,20)}; data.groups.push(g); fillGroups(g.id); cur.g=g.id; }
     else fillGroups(cur.g);
   } else cur.g = $('fGroup').value;
   updateFav(); updatePreview();
@@ -748,7 +761,7 @@ function renderGroups(){
   const box=$('gList'); box.innerHTML='';
   data.groups.forEach((g,i)=>{
     const r=document.createElement('div'); r.className='gitem';
-    const dot=document.createElement('button'); dot.className='gdot'; dot.style.background=groupColor(g.id); dot.setAttribute('aria-label','그룹 색 바꾸기'); dot.onclick=()=>{ gColorOpen = gColorOpen===g.id ? null : g.id; renderGroups(); }; r.appendChild(dot);
+    const dot=document.createElement('button'); dot.className='gdot'; dot.style.background=groupColor(g.id)||'conic-gradient(#e03131,#f59f00,#37b24d,#1c7ed6,#ae3ec9,#e03131)'; dot.setAttribute('aria-label','그룹 색 바꾸기'); dot.onclick=()=>{ gColorOpen = gColorOpen===g.id ? null : g.id; renderGroups(); }; r.appendChild(dot);
     const n=document.createElement('span'); n.className='name'; n.textContent=g.name+'  ('+data.links.filter(l=>l.g===g.id).length+')'; r.appendChild(n);
     const mk=(t,f,label)=>{ const b=document.createElement('button'); b.textContent=t; b.setAttribute('aria-label',label); b.onclick=f; r.appendChild(b); };
     mk('↑',()=>{ if(i>0){ [data.groups[i-1],data.groups[i]]=[data.groups[i],data.groups[i-1]]; changed(); renderGroups(); } },'위로');
@@ -758,13 +771,15 @@ function renderGroups(){
     box.appendChild(r);
     if(gColorOpen===g.id){
       const cs=document.createElement('div'); cs.className='colors gcolors';
-      GROUP_COLORS.concat(COLORS.filter(c=>!GROUP_COLORS.includes(c))).forEach(c=>{ const b=document.createElement('button'); b.style.background=c; b.setAttribute('aria-label','색'); if(groupColor(g.id)===c) b.classList.add('on'); b.onclick=()=>{ g.c=c; gColorOpen=null; changed(); renderGroups(); }; cs.appendChild(b); });
+      const au=document.createElement('button'); au.className='gcol'; au.textContent='링크마다 다르게'; au.style.background='conic-gradient(#e03131,#f59f00,#37b24d,#1c7ed6,#ae3ec9,#e03131)'; if(!g.col) au.classList.add('on'); au.onclick=()=>{ delete g.col; gColorOpen=null; changed(); renderGroups(); }; cs.appendChild(au);
+      GROUP_COLORS.concat(COLORS.filter(c=>!GROUP_COLORS.includes(c))).forEach(c=>{ const b=document.createElement('button'); b.style.background=c; b.setAttribute('aria-label','색'); if(g.col===c) b.classList.add('on'); b.onclick=()=>{ g.col=c; gColorOpen=null; changed(); renderGroups(); }; cs.appendChild(b); });
+      const hn=document.createElement('div'); hn.className='hint'; hn.style.width='100%'; hn.textContent='색을 고르면 이 그룹 링크가 모두 그 색이 돼요 (아이콘에 직접 고른 색은 그대로).'; cs.appendChild(hn);
       box.appendChild(cs);
     }
   });
 }
 let gColorOpen = null;
-$('gAdd').onclick=()=>{ const v=$('gNew').value.trim(); if(!v) return; data.groups.push({id:uid(), name:v.slice(0,20), c:GROUP_COLORS[data.groups.length%GROUP_COLORS.length]}); $('gNew').value=''; changed(); renderGroups(); };
+$('gAdd').onclick=()=>{ const v=$('gNew').value.trim(); if(!v) return; data.groups.push({id:uid(), name:v.slice(0,20)}); $('gNew').value=''; changed(); renderGroups(); };
 $('gClose').onclick=closeSheets;
 const _open = openSheet;
 openSheet = function(id){ if(id==='groupSheet') renderGroups(); if(id==='setSheet'){ $('myCode').textContent=fmtCode(code); showRestore(); } _open(id); };
