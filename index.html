@@ -765,6 +765,12 @@ $('welLoad').onclick=async()=>{ $('welHint').textContent='불러오는 중…'; 
 /* 편집/추가 */
 $('editBtn').onclick=()=>{ editing=!editing; render(); if(editing) toast('누르면 수정, 길게 눌러 끌면 옮겨져요'); };
 $('fab').onclick=()=>openLink(null);
+// 편집 중 빈 곳을 누르면 편집 끝내기 (아이콘·버튼·창은 제외, 끌어서 옮긴 직후도 제외)
+document.addEventListener('click', e=>{
+  if(!editing || drag || suppressClick || openId || !$('dlg').classList.contains('hidden')) return;
+  if(e.target.closest('.tile, button, a, input, select, textarea, header, .sheet, #veil, #dlg, #fab, .banner')) return;
+  editing = false; render();
+});
 
 /* 설치 */
 function isStandalone(){ return matchMedia('(display-mode: standalone)').matches || navigator.standalone===true; }
