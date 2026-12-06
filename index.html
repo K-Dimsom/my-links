@@ -295,6 +295,9 @@ function seedShared(){
     const k = urlKey(s.u); if(!k || data.seeded.includes(k)) return;
     data.seeded.push(k); added = true;
     if(data.links.some(l=>urlKey(l.u)===k || urlKey(l.p0)===k)) return;
+    // 시트에서 주소만 바뀐 경우: 예전 기본 주소 그대로인 같은 이름 링크를 새 주소로 (직접 고친 링크는 그대로)
+    const old = data.links.find(l=>l.t===s.t && data.seeded.includes(urlKey(l.u)));
+    if(old){ old.u = s.u; if(old.p0) old.p0 = s.u; return; }
     const l = {id:uid(), g:defaultGroup(), t:s.t||guessTitle(s.u), u:s.u, i:s.i||'', c:''};
     if(s.p){ l.p=1; l.p0=s.u; }
     data.links.push(l); data.fav.push(l.id);
