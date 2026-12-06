@@ -5,7 +5,7 @@
  *  - "사용자" 탭: 개인 코드별 링크 목록 (앱이 자동으로 씀, 직접 고치지 마세요)
  *  - "공용" 탭 : 모든 사람 앱 맨 위에 뜨는 링크. 여기에 한 줄씩 적으면 됩니다.
  *               그룹 | 이름 | 주소 | 아이콘(이모지나 글자, 비워두면 자동) | 본인 링크
- *               "본인 링크" 칸에 '예'라고 적으면, 각 직원이 자기 개인 링크로 바꿔 쓰도록 앱에서 안내합니다.
+ *               "본인 링크" 칸에 '예'라고 적으면, 주소는 나눠 주지 않고 빈 칸으로 넣어 각자 본인 링크를 넣게 안내합니다.
  */
 
 var SHEET_USERS = '사용자';
@@ -119,11 +119,13 @@ function shared_(sheet) {
   var out = [];
   rows.forEach(function (r) {
     var url = String(r[2] || '').trim();
+    var name = String(r[1] || '').trim();
+    var g = String(r[0] || '공용').trim() || '공용';
+    // 본인 링크 칸: 주소는 나눠 주지 않고 빈 칸으로 (각자 본인 링크를 넣음)
+    if (String(r[4] || '').trim()) { if (name) out.push({ g: g, t: name, u: '', i: String(r[3] || '').trim(), p: 1 }); return; }
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    var item = { g: String(r[0] || '공용').trim() || '공용', t: String(r[1] || '').trim(), u: url, i: String(r[3] || '').trim() };
-    if (String(r[4] || '').trim()) item.p = 1; // 본인 링크로 바꿔 써야 하는 링크
-    out.push(item);
+    out.push({ g: g, t: name, u: url, i: String(r[3] || '').trim() });
   });
   return out;
 }

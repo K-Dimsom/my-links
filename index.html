@@ -271,19 +271,20 @@ function fixData(d){
   if(d.mine && typeof d.mine==='object'){ // 예전 방식으로 저장한 본인 링크
     d.links.forEach(l=>{ if(l.p && d.mine[l.t]) l.u=d.mine[l.t]; }); delete d.mine;
   }
+  // 본인 링크 칸: 사장님 기본 링크를 받은 채 그대로인 것은 비워 둠 (한 번만)
+  d.links.forEach(l=>{ if(l.p0){ if(urlKey(l.u)===urlKey(l.p0)) l.u=''; delete l.p0; } });
   return d;
 }
 function defaultGroup(){ return data.groups[0].id; }
 function isFav(id){ return data.fav.includes(id); }
 function urlKey(u){ return String(u||'').replace(/^https?:\/\/(www\.)?/i,'').replace(/\/+$/,'').toLowerCase(); }
-// 본인 링크로 바꿔 써야 하는 링크: 처음 받은 주소(p0) 그대로면 안내
-function needMine(l){ return !!(l.p && l.p0 && urlKey(l.u)===urlKey(l.p0)); }
+// 본인 링크 칸: 빈 칸으로 받고, 어떤 링크든 넣으면 끝
+function needMine(l){ return !!(l.p && !l.u); }
 async function setMine(l){
-  const v = await dialog({msg:'"'+l.t+'"\n본인 개인 링크를 붙여 넣어 주세요.', input:needMine(l)?'':l.u, ok:'저장', cancel:'닫기', max:2000, ph:'https://…'});
+  const v = await dialog({msg:'"'+l.t+'"\n본인 개인 링크를 붙여 넣어 주세요.', input:l.u||'', ok:'저장', cancel:'닫기', max:2000, ph:'https://…'});
   if(!v) return;
   const m = v.match(/https?:\/\/\S+/i); const u = m ? m[0] : safeUrl(v);
   if(!u || !hostOf(u)){ toast('링크 주소가 아니에요. 다시 확인해 주세요'); return; }
-  if(urlKey(u)===urlKey(l.p0)){ toast('처음 받은 링크와 같아요. 본인 링크를 넣어 주세요'); return; }
   const x = data.links.find(y=>y.id===l.id); if(!x) return;
   x.u = u; changed(); buzz(); toast('본인 링크로 저장했어요');
 }
@@ -292,14 +293,20 @@ function seedShared(){
   if(!data || !shared.length) return;
   let added = false;
   shared.forEach(s=>{
+    if(s.p){ // 본인 링크 칸: 시트의 주소는 나눠 주지 않고 빈 칸으로 넣음
+      const pk = 'p:'+s.t; if(data.seeded.includes(pk)) return;
+      data.seeded.push(pk); added = true;
+      if(data.links.some(l=>l.t===s.t)) return; // 이미 같은 이름이 있으면(예전에 받은 것·사장님 것) 그대로
+      const l = {id:uid(), g:defaultGroup(), t:s.t, u:'', i:s.i||'', c:'', p:1};
+      data.links.push(l); data.fav.push(l.id); return;
+    }
     const k = urlKey(s.u); if(!k || data.seeded.includes(k)) return;
     data.seeded.push(k); added = true;
-    if(data.links.some(l=>urlKey(l.u)===k || urlKey(l.p0)===k)) return;
+    if(data.links.some(l=>urlKey(l.u)===k)) return;
     // 시트에서 주소만 바뀐 경우: 예전 기본 주소 그대로인 같은 이름 링크를 새 주소로 (직접 고친 링크는 그대로)
     const old = data.links.find(l=>l.t===s.t && data.seeded.includes(urlKey(l.u)));
-    if(old){ old.u = s.u; if(old.p0) old.p0 = s.u; return; }
+    if(old && !old.p){ old.u = s.u; return; }
     const l = {id:uid(), g:defaultGroup(), t:s.t||guessTitle(s.u), u:s.u, i:s.i||'', c:''};
-    if(s.p){ l.p=1; l.p0=s.u; }
     data.links.push(l); data.fav.push(l.id);
   });
   if(added) changed();
@@ -441,7 +448,7 @@ function iconEl(link){
 function tileEl(link, mine){
   const a = document.createElement('a');
   a.className = 'tile'+(mine?' mine':'');
-  a.href = link.u; a.target='_blank'; a.rel='noopener';
+  a.href = link.u || '#'; a.target='_blank'; a.rel='noopener';
   a.appendChild(iconEl(link));
   const l = document.createElement('div'); l.className='lbl'; l.textContent = link.t || hostOf(link.u);
   const ln = Array.from(l.textContent).length; // 이름이 길면 글씨를 조금 줄여 더 많이 보이게
