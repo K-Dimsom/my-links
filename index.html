@@ -41,6 +41,8 @@ main{padding:0 12px}
 @media (prefers-color-scheme:dark){.banner.notice{background:#3a2a12;color:#ffe8cc;box-shadow:inset 0 0 0 1px #6b4a1a}}
 .banner .nbtn{margin-top:8px;padding:8px 14px;border-radius:10px;background:#f76707;color:#fff;font-weight:700;font-size:14px}
 .tile.need::after{content:'!';position:absolute;top:0;left:calc(50% + 18px);width:18px;height:18px;border-radius:50%;background:#e03131;color:#fff;font:700 12px/18px sans-serif;text-align:center;box-shadow:0 0 0 2px var(--bg)}
+.tile.faved::before{content:'★';position:absolute;top:-3px;left:calc(50% - 36px);font-size:14px;color:#f5a400;text-shadow:0 0 2px var(--bg),0 0 2px var(--bg)}
+.editing .tile.faved::before{display:none}
 .banner .x{margin-left:auto;color:var(--sub);font-size:18px;line-height:1}
 .section{margin:4px 0 18px}
 .shead{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;font-size:13px;font-weight:700;color:var(--sub)}
@@ -250,34 +252,58 @@ function normCode(c){ return String(c||'').replace(/[^가-힣0-9]/g,''); }
 function fmtCode(c){ c = normCode(c); const m = c.match(/^([가-힣]+)(\d{4})$/); if(!m) return c; const w=m[1]; const h=Math.ceil(w.length/2); return w.slice(0,h)+'-'+w.slice(h)+'-'+m[2]; }
 function newCode(){ const a=WORDS[Math.floor(Math.random()*WORDS.length)]; let b; do{ b=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(b===a); return a+b+(1000+Math.floor(Math.random()*9000)); }
 
-function defaultData(){ return {v:1, groups:[{id:FAV, name:'즐겨찾기'},{id:uid(), name:'자주 쓰는'}], links:[], recent:[], mine:{}, updated:Date.now()}; }
+// 구조: links = 저장된 페이지(전부), fav = 그중 즐겨찾기에 꺼내 둔 링크 id 순서
+function defaultData(){ return {v:2, groups:[{id:uid(), name:'저장된 페이지'}], links:[], fav:[], recent:[], seeded:[], updated:Date.now()}; }
 function fixData(d){
   if(!d) return d;
   if(!Array.isArray(d.groups)) d.groups=[];
   if(!Array.isArray(d.links)) d.links=[];
   if(!Array.isArray(d.recent)) d.recent=[];
-  if(!d.mine || typeof d.mine!=='object' || Array.isArray(d.mine)) d.mine={}; // 공용 링크를 본인 링크로 바꾼 것
+  if(!Array.isArray(d.fav)) d.fav=[];
+  if(!Array.isArray(d.seeded)) d.seeded=[];
   const fi = d.groups.findIndex(g=>g.id===FAV);
-  if(fi<0) d.groups.unshift({id:FAV, name:'즐겨찾기'});
-  else if(fi>0) d.groups.unshift(d.groups.splice(fi,1)[0]);
-  if(!d.groups.some(g=>g.id!==FAV)) d.groups.push({id:uid(), name:'자주 쓰는'});
+  if(fi>=0) d.groups.splice(fi,1); // 예전 "즐겨찾기 그룹" → fav 목록으로
+  if(d.v!==2){ d.groups.forEach(g=>{ if(g.name==='자주 쓰는') g.name='저장된 페이지'; }); d.v=2; }
+  if(!d.groups.length) d.groups.push({id:uid(), name:'저장된 페이지'});
+  const first = d.groups[0].id;
+  d.links.forEach(l=>{ if(l.g===FAV && !d.fav.includes(l.id)) d.fav.push(l.id); if(!d.groups.some(g=>g.id===l.g)) l.g=first; });
+  d.fav = d.fav.filter((id,i,a)=>a.indexOf(id)===i && d.links.some(l=>l.id===id));
+  if(d.mine && typeof d.mine==='object'){ // 예전 방식으로 저장한 본인 링크
+    d.links.forEach(l=>{ if(l.p && d.mine[l.t]) l.u=d.mine[l.t]; }); delete d.mine;
+  }
   return d;
 }
-function defaultGroup(){ const g=data.groups.find(g=>g.id!==FAV); return g?g.id:FAV; }
-// 공용 링크 중 "본인 링크"로 바꿔 써야 하는 것: 저장한 본인 링크가 있으면 그걸 쓰고, 없으면 안내 표시
-function sharedView(l){ if(!l.p) return l; const m=data.mine[l.t]; return Object.assign({}, l, m?{u:m}:{need:1}); }
+function defaultGroup(){ return data.groups[0].id; }
+function isFav(id){ return data.fav.includes(id); }
+function urlKey(u){ return String(u||'').replace(/^https?:\/\/(www\.)?/i,'').replace(/\/+$/,'').toLowerCase(); }
+// 본인 링크로 바꿔 써야 하는 링크: 처음 받은 주소(p0) 그대로면 안내
+function needMine(l){ return !!(l.p && l.p0 && urlKey(l.u)===urlKey(l.p0)); }
 async function setMine(l){
-  const cur = data.mine[l.t] || '';
-  const v = await dialog({msg:'"'+l.t+'"\n본인 개인 링크를 붙여 넣어 주세요.'+(cur?'\n(지우고 저장하면 처음 링크로 돌아가요)':''), input:cur, ok:'저장', cancel:'닫기', max:2000, ph:'https://…'});
-  if(v===null) return;
-  if(!v){ if(cur){ delete data.mine[l.t]; changed(); toast('처음 링크로 돌렸어요'); } return; }
+  const v = await dialog({msg:'"'+l.t+'"\n본인 개인 링크를 붙여 넣어 주세요.', input:needMine(l)?'':l.u, ok:'저장', cancel:'닫기', max:2000, ph:'https://…'});
+  if(!v) return;
   const m = v.match(/https?:\/\/\S+/i); const u = m ? m[0] : safeUrl(v);
   if(!u || !hostOf(u)){ toast('링크 주소가 아니에요. 다시 확인해 주세요'); return; }
-  data.mine[l.t] = u; changed(); buzz(); toast('본인 링크로 저장했어요');
+  if(urlKey(u)===urlKey(l.p0)){ toast('처음 받은 링크와 같아요. 본인 링크를 넣어 주세요'); return; }
+  const x = data.links.find(y=>y.id===l.id); if(!x) return;
+  x.u = u; changed(); buzz(); toast('본인 링크로 저장했어요');
+}
+// 시트 "공용" 탭의 링크를 각자 저장된 페이지 + 즐겨찾기에 한 번씩 넣어 줌 (지운 건 다시 안 넣음)
+function seedShared(){
+  if(!data || !shared.length) return;
+  let added = false;
+  shared.forEach(s=>{
+    const k = urlKey(s.u); if(!k || data.seeded.includes(k)) return;
+    data.seeded.push(k); added = true;
+    if(data.links.some(l=>urlKey(l.u)===k || urlKey(l.p0)===k)) return;
+    const l = {id:uid(), g:defaultGroup(), t:s.t||guessTitle(s.u), u:s.u, i:s.i||'', c:''};
+    if(s.p){ l.p=1; l.p0=s.u; }
+    data.links.push(l); data.fav.push(l.id);
+  });
+  if(added) changed();
 }
 function recordRecent(link){
   if(!data || !link || !link.u) return;
-  const key=u=>String(u).replace(/^https?:\/\/(www\.)?/i,'').replace(/\/+$/,'').toLowerCase();
+  const key=urlKey;
   data.recent = [{u:link.u, t:link.t||'', i:link.i||'', c:link.c||''}].concat(data.recent.filter(r=>key(r.u)!==key(link.u))).slice(0,12);
   setTimeout(changed, 350);
 }
@@ -352,6 +378,7 @@ async function pull(){
       else if(dirty){ pushNow(); }
     }else if(res.error==='notfound'){ pushNow(); }
     if(!localStorage.getItem(LS.dirty)) setSync('');
+    seedShared();
     render();
   }catch(e){
     setSync(navigator.onLine ? '' : '오프라인');
@@ -422,18 +449,24 @@ function tileEl(link, mine){
   a.addEventListener('contextmenu', e=>e.preventDefault());
   a.addEventListener('click', async e=>{
     if(suppressClick){ e.preventDefault(); suppressClick=false; return; }
-    if(link.p && (link.need || editing)){ e.preventDefault(); setMine(link); return; }
+    if(mine && !editing && needMine(link)){ e.preventDefault(); setMine(link); return; }
     if(editing){
       e.preventDefault();
       if(mine) openLink(link.id);
-      else if(await dialog({msg:'"'+(link.t||hostOf(link.u))+'"\n즐겨찾기에 넣을까요?', ok:'넣기'})){
-        data.links.push({id:uid(), g:FAV, t:link.t||guessTitle(link.u), u:link.u, i:link.i||'', c:link.c||''}); changed(); toast('즐겨찾기에 넣었어요');
+      else {
+        const ex = data.links.find(l=>urlKey(l.u)===urlKey(link.u));
+        if(ex && isFav(ex.id)){ toast('이미 즐겨찾기에 있어요'); return; }
+        if(await dialog({msg:'"'+(link.t||hostOf(link.u))+'"\n즐겨찾기에 넣을까요?', ok:'넣기'})){
+          if(ex) data.fav.push(ex.id);
+          else { const n={id:uid(), g:defaultGroup(), t:link.t||guessTitle(link.u), u:link.u, i:link.i||'', c:link.c||''}; data.links.push(n); data.fav.push(n.id); }
+          changed(); toast('즐겨찾기에 넣었어요');
+        }
       }
       return;
     }
     recordRecent(link);
   });
-  if(link.need) a.classList.add('need');
+  if(mine && needMine(link)) a.classList.add('need');
   if(mine){ a.dataset.id = link.id; initDrag(a); }
   return a;
 }
@@ -446,8 +479,8 @@ function section(title, tag, links, mine, gid){
   s.appendChild(h);
   const grid = document.createElement('div'); grid.className='grid';
   if(mine) grid.dataset.gid = gid;
-  links.forEach(l=>grid.appendChild(tileEl(l, mine)));
-  if(!links.length){ const e=document.createElement('div'); e.className='empty'; e.textContent = gid===FAV ? '아이콘을 길게 눌러 여기로 끌어 오세요' : mine ? '+ 버튼으로 링크를 추가해 보세요' : '링크 없음'; grid.appendChild(e); }
+  links.forEach(l=>{ const t=tileEl(l, mine); if(mine && gid!==FAV && isFav(l.id)) t.classList.add('faved'); grid.appendChild(t); });
+  if(!links.length){ const e=document.createElement('div'); e.className='empty'; e.textContent = gid===FAV ? '저장된 페이지의 아이콘을 길게 눌러 여기로 끌어 오세요' : mine ? '+ 버튼으로 링크를 추가해 보세요' : '링크 없음'; grid.appendChild(e); }
   s.appendChild(grid);
   return s;
 }
@@ -467,7 +500,7 @@ function render(){
     b.appendChild(x); main.appendChild(b);
   }
   // 본인 링크로 바꿔야 하는 공용 링크 안내 (저장하면 사라짐)
-  const need = shared.filter(l=>l.p && !data.mine[l.t]);
+  const need = data.links.filter(needMine);
   if(need.length){
     const b=document.createElement('div'); b.className='banner notice';
     const w=document.createElement('div'); const bt=document.createElement('b'); bt.textContent='🔔 본인 링크로 바꿔 주세요'; w.appendChild(bt);
@@ -476,8 +509,7 @@ function render(){
     w.appendChild(document.createElement('br')); w.appendChild(btn); b.appendChild(w); main.appendChild(b);
   }
   // 즐겨찾기
-  const fav = data.groups.find(g=>g.id===FAV);
-  main.appendChild(section('⭐ '+fav.name, '', data.links.filter(l=>l.g===FAV), true, FAV));
+  main.appendChild(section('⭐ 즐겨찾기', '', data.fav.map(id=>data.links.find(l=>l.id===id)).filter(Boolean), true, FAV));
   // 최근 기록
   if(data.recent.length && !editing){
     const s=document.createElement('section'); s.className='section';
@@ -490,12 +522,8 @@ function render(){
     data.recent.forEach(r=>row.appendChild(tileEl(r, false)));
     s.appendChild(row); main.appendChild(s);
   }
-  // 공용
-  const sg = [];
-  shared.map(sharedView).forEach(l=>{ let g=sg.find(x=>x.name===l.g); if(!g){ g={name:l.g, links:[]}; sg.push(g);} g.links.push(l); });
-  sg.forEach(g=>main.appendChild(section(g.name, g.name==='공용'?'':'공용', g.links, false)));
-  // 내 링크
-  data.groups.filter(g=>g.id!==FAV).forEach(g=>main.appendChild(section(g.name, '', data.links.filter(l=>l.g===g.id), true, g.id)));
+  // 저장된 페이지 (전부)
+  data.groups.forEach(g=>main.appendChild(section('📂 '+g.name, '', data.links.filter(l=>l.g===g.id), true, g.id)));
 }
 
 /* ---------- 끌어서 옮기기 ---------- */
@@ -514,7 +542,8 @@ function startDrag(st){
   buzz();
   const a = st.a, r = a.getBoundingClientRect();
   st.dx = st.x - r.left; st.dy = st.y - r.top;
-  st.before = JSON.stringify(data.links.map(l=>l.id+l.g));
+  st.from = a.closest('.grid').dataset.gid===FAV ? 'fav' : 'saved';
+  st.before = JSON.stringify([data.fav, data.links.map(l=>l.id+l.g)]);
   const gh = a.cloneNode(true); gh.className = 'tile ghost';
   gh.style.width = r.width+'px'; gh.style.left = r.left+'px'; gh.style.top = r.top+'px';
   document.body.appendChild(gh); st.ghost = gh;
@@ -528,29 +557,51 @@ function moveDrag(x, y){
   st.ghost.style.left = (x - st.dx)+'px'; st.ghost.style.top = (y - st.dy)+'px';
   const el = document.elementFromPoint(x, y); if(!el) return;
   const grid = el.closest('.grid[data-gid]'); if(!grid) return;
+  // 저장된 페이지 → 즐겨찾기로 끌면 복사본이 들어감 (저장된 페이지에는 그대로 남음)
+  let mv = st.a;
+  if(st.from==='saved'){
+    if(grid.dataset.gid===FAV){ if(!st.ph){ st.ph = st.a.cloneNode(true); st.ph.classList.remove('faved'); } mv = st.ph; }
+    else if(st.ph && st.ph.parentNode) st.ph.remove();
+  }
   const tile = el.closest('.tile.mine');
-  if(tile && tile !== st.a){
+  if(tile && tile !== mv){
     const r = tile.getBoundingClientRect();
     const after = x > r.left + r.width/2;
     const ref = after ? tile.nextSibling : tile;
-    if(ref !== st.a) grid.insertBefore(st.a, ref);
-  } else if(!tile && st.a.parentNode !== grid){
-    grid.appendChild(st.a);
+    if(ref !== mv) grid.insertBefore(mv, ref);
+  } else if(!tile && mv.parentNode !== grid){
+    grid.appendChild(mv);
   }
 }
 function endDrag(){
   const st = drag; if(!st) return;
   clearInterval(st.scroll); st.ghost.remove(); st.a.classList.remove('placeholder');
   document.body.classList.remove('dragging');
-  const order = [];
-  document.querySelectorAll('.grid[data-gid]').forEach(g=>{
-    g.querySelectorAll('.tile.mine').forEach(t=>{ const l = data.links.find(x=>x.id===t.dataset.id); if(l && !order.includes(l)){ l.g = g.dataset.gid; order.push(l); } });
-  });
-  data.links.forEach(l=>{ if(!order.includes(l)) order.push(l); });
-  data.links = order;
+  const favGrid = document.querySelector('.grid[data-gid="'+FAV+'"]');
+  const id = st.a.dataset.id;
+  let msg = '';
+  if(st.from==='fav'){
+    const ids = [...favGrid.querySelectorAll('.tile.mine')].map(t=>t.dataset.id);
+    if(!ids.includes(id)) msg = '즐겨찾기에서 뺐어요 (저장된 페이지에는 그대로 있어요)';
+    data.fav = ids.filter((x,i,a)=>a.indexOf(x)===i);
+  } else {
+    if(st.ph && st.ph.parentNode===favGrid){
+      const ids = [...favGrid.querySelectorAll('.tile.mine')].filter(t=>t===st.ph || t.dataset.id!==id).map(t=>t.dataset.id);
+      if(!data.fav.includes(id)) msg = '즐겨찾기에 넣었어요';
+      data.fav = ids.filter((x,i,a)=>a.indexOf(x)===i);
+    }
+    // 저장된 페이지 안에서 순서·그룹 옮기기
+    const order = [];
+    document.querySelectorAll('.grid[data-gid]').forEach(g=>{
+      if(g===favGrid) return;
+      g.querySelectorAll('.tile.mine').forEach(t=>{ const l = data.links.find(x=>x.id===t.dataset.id); if(l && !order.includes(l)){ l.g = g.dataset.gid; order.push(l); } });
+    });
+    data.links.forEach(l=>{ if(!order.includes(l)) order.push(l); });
+    data.links = order;
+  }
   drag = null; suppressClick = true; setTimeout(()=>{ suppressClick=false; }, 400);
-  const moved = JSON.stringify(data.links.map(l=>l.id+l.g)) !== st.before;
-  if(moved) changed(); else { renderLater=false; render(); }
+  const moved = JSON.stringify([data.fav, data.links.map(l=>l.id+l.g)]) !== st.before;
+  if(moved){ changed(); if(msg) toast(msg); } else { renderLater=false; render(); }
 }
 document.addEventListener('pointermove', e=>{
   if(pend){ if(Math.hypot(e.clientX-pend.x0, e.clientY-pend.y0) > 10){ clearTimeout(pend.timer); pend=null; } else { pend.x=e.clientX; pend.y=e.clientY; } return; }
@@ -588,6 +639,7 @@ if(window.visualViewport){
 
 /* 링크 편집 */
 let cur = null; // 편집 중인 링크(복사본)
+let curFav = false;
 let titleTouched = false;
 function fillGroups(sel){ const s=$('fGroup'); s.innerHTML=''; data.groups.forEach(g=>{ const o=document.createElement('option'); o.value=g.id; o.textContent=g.name; s.appendChild(o); }); const o=document.createElement('option'); o.value='__new'; o.textContent='+ 새 그룹 만들기'; s.appendChild(o); s.value = sel || data.groups[0].id; }
 function setMode(m){ document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on', b.dataset.mode===m)); $('textIcon').classList.toggle('hidden', m!=='text'); if(m==='auto'){ cur.i=''; } else if(!cur.i){ cur.i = Array.from(cur.t||'?')[0]; $('fIcon').value=cur.i; } updatePreview(); }
@@ -595,6 +647,7 @@ function updatePreview(){ const p=$('pvIco'); const n=iconEl(cur); p.replaceWith
 function openLink(id, preset){
   const ex = id && data.links.find(l=>l.id===id);
   cur = ex ? {...ex} : {id:uid(), g:defaultGroup(), t:'', u:'', i:'', c:''};
+  curFav = ex ? isFav(ex.id) : true; // 새 링크는 즐겨찾기에 자동으로
   if(preset){ Object.assign(cur, preset); }
   titleTouched = !!(ex || (preset && preset.t));
   $('lsTitle').textContent = ex ? '링크 수정' : '링크 추가';
@@ -630,8 +683,8 @@ $('pasteBtn').onclick = async ()=>{
   try{ const t = (await navigator.clipboard.readText()).trim(); const m=t.match(/https?:\/\/\S+/); $('fUrl').value = m?m[0]:t; cur.u=$('fUrl').value; fetchTitle(cur.u); }
   catch(e){ toast('주소 칸을 길게 눌러 붙여넣어 주세요'); $('fUrl').focus(); }
 };
-function updateFav(){ const on = cur.g===FAV; $('favBtn').classList.toggle('on', on); $('favBtn').textContent = on ? '★ 즐겨찾기에 있어요 (빼기)' : '☆ 즐겨찾기에 넣기'; }
-$('favBtn').onclick = ()=>{ cur.g = cur.g===FAV ? (cur.prevG && data.groups.some(g=>g.id===cur.prevG) ? cur.prevG : defaultGroup()) : (cur.prevG=cur.g, FAV); $('fGroup').value = cur.g; updateFav(); };
+function updateFav(){ const on = curFav; $('favBtn').classList.toggle('on', on); $('favBtn').textContent = on ? '★ 즐겨찾기에 있어요 (빼기)' : '☆ 즐겨찾기에 넣기'; }
+$('favBtn').onclick = ()=>{ curFav = !curFav; updateFav(); };
 $('fGroup').onchange = async ()=>{
   if($('fGroup').value==='__new'){
     const n = (await dialog({msg:'새 그룹 이름', input:''})||'').trim();
@@ -644,14 +697,15 @@ $('saveLink').onclick = ()=>{
   const url = safeUrl($('fUrl').value);
   if(!url){ toast('주소를 확인해 주세요'); $('fUrl').focus(); return; }
   cur.u = url; cur.t = $('fTitle').value.trim() || guessTitle(url); cur.g = $('fGroup').value==='__new'?defaultGroup():$('fGroup').value;
-  delete cur.prevG;
   const i = data.links.findIndex(l=>l.id===cur.id);
   if(i>=0) data.links[i] = cur; else data.links.push(cur);
-  closeSheets(); changed(); toast(i>=0?'수정했어요':'추가했어요');
+  if(curFav && !isFav(cur.id)) data.fav.push(cur.id);
+  if(!curFav) data.fav = data.fav.filter(x=>x!==cur.id);
+  closeSheets(); changed(); toast(i>=0?'수정했어요':(curFav?'저장했어요 (즐겨찾기에도 넣었어요)':'저장했어요'));
 };
 $('delLink').onclick = async ()=>{
   if(!await dialog({msg:'"'+(cur.t||cur.u)+'" 링크를 삭제할까요?', ok:'삭제', danger:true})) return;
-  data.links = data.links.filter(l=>l.id!==cur.id); closeSheets(); changed(); toast('삭제했어요');
+  data.links = data.links.filter(l=>l.id!==cur.id); data.fav = data.fav.filter(x=>x!==cur.id); closeSheets(); changed(); toast('삭제했어요');
 };
 function move(dir){
   const same = data.links.filter(l=>l.g===cur.g);
@@ -668,13 +722,12 @@ function renderGroups(){
   const box=$('gList'); box.innerHTML='';
   data.groups.forEach((g,i)=>{
     const r=document.createElement('div'); r.className='gitem';
-    if(g.id===FAV){ const n=document.createElement('span'); n.className='name'; n.textContent='⭐ '+g.name+'  ('+data.links.filter(l=>l.g===FAV).length+')  · 고정'; r.appendChild(n); box.appendChild(r); return; }
     const n=document.createElement('span'); n.className='name'; n.textContent=g.name+'  ('+data.links.filter(l=>l.g===g.id).length+')'; r.appendChild(n);
     const mk=(t,f,label)=>{ const b=document.createElement('button'); b.textContent=t; b.setAttribute('aria-label',label); b.onclick=f; r.appendChild(b); };
-    mk('↑',()=>{ if(i>1){ [data.groups[i-1],data.groups[i]]=[data.groups[i],data.groups[i-1]]; changed(); renderGroups(); } },'위로');
+    mk('↑',()=>{ if(i>0){ [data.groups[i-1],data.groups[i]]=[data.groups[i],data.groups[i-1]]; changed(); renderGroups(); } },'위로');
     mk('↓',()=>{ if(i<data.groups.length-1){ [data.groups[i+1],data.groups[i]]=[data.groups[i],data.groups[i+1]]; changed(); renderGroups(); } },'아래로');
     mk('✎',async()=>{ const v=(await dialog({msg:'그룹 이름', input:g.name})||'').trim(); if(v){ g.name=v.slice(0,20); changed(); renderGroups(); } },'이름 바꾸기');
-    mk('🗑',async()=>{ if(data.groups.filter(x=>x.id!==FAV).length<2){ toast('그룹은 하나 이상 있어야 해요'); return; } if(!await dialog({msg:'"'+g.name+'" 그룹을 지울까요?\n안의 링크는 첫 번째 그룹으로 옮겨져요.', ok:'지우기', danger:true})) return; data.groups.splice(i,1); const first=defaultGroup(); data.links.forEach(l=>{ if(l.g===g.id) l.g=first; }); changed(); renderGroups(); },'삭제');
+    mk('🗑',async()=>{ if(data.groups.length<2){ toast('그룹은 하나 이상 있어야 해요'); return; } if(!await dialog({msg:'"'+g.name+'" 그룹을 지울까요?\n안의 링크는 첫 번째 그룹으로 옮겨져요.', ok:'지우기', danger:true})) return; data.groups.splice(i,1); const first=defaultGroup(); data.links.forEach(l=>{ if(l.g===g.id) l.g=first; }); changed(); renderGroups(); },'삭제');
     box.appendChild(r);
   });
 }
@@ -699,7 +752,7 @@ async function loadCode(input, hintEl){
     code=c; localStorage.setItem(LS.code,c);
     data = fixData(r.data || defaultData()); persist(); localStorage.removeItem(LS.dirty);
     if(r.shared){ shared=r.shared; localStorage.setItem(LS.shared, JSON.stringify(shared)); }
-    render(); toast('불러왔어요'); return true;
+    seedShared(); render(); toast('불러왔어요'); return true;
   }catch(e){ const m='인터넷 연결을 확인해 주세요'; hintEl? hintEl.textContent=m : toast(m); return false; }
 }
 $('useCode').onclick=async()=>{ const v=$('otherCode').value; if(normCode(v)===code){ toast('지금 쓰는 코드예요'); return; } if(!await dialog({msg:'이 기기의 목록이 그 코드의 목록으로 바뀌어요. 계속할까요?', ok:'바꾸기'})) return; if(await loadCode(v)){ $('otherCode').value=''; closeSheets(); } };
