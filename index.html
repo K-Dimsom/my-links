@@ -12,6 +12,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- 아이콘 안 글자용 글꼴 (프리텐다드, 필요한 글자만 내려받음) -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1b1d22; --sub:#6b7280; --line:#e5e7eb;
@@ -51,7 +54,7 @@ main{padding:0 12px}
 .empty{grid-column:1/-1;text-align:center;color:var(--sub);font-size:14px;padding:14px 0}
 .tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);position:relative;min-width:0;padding:2px}
 .tile:active .ico{transform:scale(.92)}
-.ico{width:56px;height:56px;border-radius:15px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;color:#fff;font-size:22px;transition:transform .12s;background:#eef0f3;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.ico{width:56px;height:56px;border-radius:15px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-weight:800;color:#fff;font-size:22px;text-shadow:0 1px 1px rgba(0,0,0,.12);transition:transform .12s;background:#eef0f3;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
 .ico img{width:34px;height:34px;object-fit:contain}
 .ico.emoji{font-size:30px}
 .lbl{font-size:12px;line-height:1.25;text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere;text-overflow:ellipsis}
@@ -456,7 +459,7 @@ function iconEl(link){
     else {
       const f = iconFit(txt);
       d.style.background = iconColor(link);
-      d.style.fontSize = f.size + 'px'; d.style.lineHeight = '1.1'; d.style.whiteSpace = 'pre'; d.style.textAlign = 'center'; d.style.letterSpacing = '-0.02em';
+      d.style.fontSize = f.size + 'px'; d.style.lineHeight = '1.08'; d.style.whiteSpace = 'pre'; d.style.textAlign = 'center'; d.style.letterSpacing = '-0.04em';
       d.textContent = f.lines.join('\n');
     }
     return d;
