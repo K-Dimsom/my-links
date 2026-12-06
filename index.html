@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>내 링크</title>
+<title>마이 링크</title>
 <meta name="theme-color" content="#f4f5f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="내 링크">
+<meta name="apple-mobile-web-app-title" content="마이 링크">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -118,7 +118,7 @@ body.dragging .grid[data-gid]{outline:2px dashed var(--accent);outline-offset:-3
 <body>
 
 <header>
-  <h1>내 링크</h1>
+  <h1>마이 링크</h1>
   <button class="hbtn" id="editBtn">편집</button>
   <button class="hbtn" id="setBtn" aria-label="설정">⚙︎</button>
 </header>
@@ -629,7 +629,7 @@ $('setBtn').onclick=()=>openSheet('setSheet');
 $('setClose').onclick=closeSheets;
 $('openGroups').onclick=()=>openSheet('groupSheet');
 $('copyCode').onclick=async()=>{ try{ await navigator.clipboard.writeText(fmtCode(code)); toast('코드를 복사했어요'); }catch(e){ toast('코드를 길게 눌러 복사해 주세요'); } };
-$('shareCode').onclick=async()=>{ const text='[내 링크] 내 코드: '+fmtCode(code)+'\n'+location.href.split('#')[0]; if(navigator.share){ try{ await navigator.share({text}); }catch(e){} } else { try{ await navigator.clipboard.writeText(text); toast('복사했어요. 카톡 나와의 채팅에 붙여넣어 두세요'); }catch(e){} } };
+$('shareCode').onclick=async()=>{ const text='[마이 링크] 내 코드: '+fmtCode(code)+'\n'+location.href.split('#')[0]; if(navigator.share){ try{ await navigator.share({text}); }catch(e){} } else { try{ await navigator.clipboard.writeText(text); toast('복사했어요. 카톡 나와의 채팅에 붙여넣어 두세요'); }catch(e){} } };
 $('installHelp').onclick=()=>{ dialog({msg:installText().replace(/^<br>/,'').replace(/<br>/g,'\n').replace(/<[^>]+>/g,''), cancel:null}); };
 async function loadCode(input, hintEl){
   const c = normCode(input);
