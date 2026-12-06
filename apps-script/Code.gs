@@ -75,8 +75,20 @@ function doPost(e) {
 
 function normCode_(code) {
   var c = String(code || '').replace(/[^가-힣0-9]/g, '');
-  return /^[가-힣]{4,8}[0-9]{4}$/.test(c) ? c : '';
+  return /^[가-힣]{4,8}([0-9]{4}|[0-9]{6})$/.test(c) ? c : ''; // 숫자 4자리(예전)·6자리(새 코드)
 }
+
+// 같은 이름(글자 부분)으로 5번 연속 틀리면 10분 동안 불러오기 막기
+var FAIL_MAX = 5, LOCK_SEC = 600;
+function wordOf_(c) { return c.replace(/[0-9]/g, ''); }
+function isLocked_(c) { return !!CacheService.getScriptCache().get('lock:' + wordOf_(c)); }
+function addFail_(c) {
+  var cache = CacheService.getScriptCache(), w = wordOf_(c);
+  var n = Number(cache.get('fail:' + w) || 0) + 1;
+  if (n >= FAIL_MAX) { cache.put('lock:' + w, '1', LOCK_SEC); cache.remove('fail:' + w); }
+  else cache.put('fail:' + w, String(n), LOCK_SEC);
+}
+function clearFail_(c) { CacheService.getScriptCache().remove('fail:' + wordOf_(c)); }
 
 function findRow_(sheet, code) {
   var cell = sheet.getRange('A:A').createTextFinder(code).matchEntireCell(true).findNext();
@@ -87,8 +99,10 @@ function load_(sh, code) {
   var c = normCode_(code);
   var shared = shared_(sh.shared);
   if (!c) return { ok: false, error: 'badcode', shared: shared };
+  if (isLocked_(c)) return { ok: false, error: 'locked', shared: shared };
   var row = findRow_(sh.users, c);
-  if (!row) return { ok: false, error: 'notfound', shared: shared };
+  if (!row) { addFail_(c); return { ok: false, error: 'notfound', shared: shared }; }
+  clearFail_(c);
   var data = sh.users.getRange(row, 2).getValue();
   return { ok: true, data: data ? JSON.parse(data) : null, shared: shared };
 }
@@ -109,6 +123,7 @@ function save_(sh, code, data) {
   } finally {
     lock.releaseLock();
   }
+  clearFail_(c); // 새 코드를 막 만든 사람이 저장 전에 불러와 틀린 횟수가 쌓이지 않게
   return { ok: true };
 }
 
