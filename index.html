@@ -235,6 +235,7 @@ function defaultData(){ return {v:1, groups:[{id:uid(), name:'자주 쓰는'}], 
 function safeUrl(u){ u=String(u||'').trim(); if(!u) return ''; if(!/^[a-z][a-z0-9+.-]*:/i.test(u)) u='https://'+u; return /^https?:\/\//i.test(u)?u:''; }
 function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return ''; } }
 function guessTitle(u){ const h=hostOf(u); if(!h) return ''; const p=h.split('.'); const sub=['vercel','github','netlify','pages','web','firebaseapp','onrender','glitch','replit','streamlit','claude','lovable','bolt']; if(p.length>2 && sub.includes(p[p.length-2])) return p[0]; return p.length>1?p[p.length-2]:p[0]; }
+function shortTitle(t){ t=String(t||'').trim(); const parts=t.split(/\s+[·|\-–—:]\s+/).map(x=>x.trim()).filter(Boolean); let r=parts[0]||t; if(r.length<2 && parts[1]) r=parts[1]; return r.slice(0,20); }
 function colorFor(s){ let h=0; for(const ch of String(s)) h=(h*31+ch.codePointAt(0))>>>0; return COLORS[h%COLORS.length]; }
 function isEmoji(s){ return /\p{Extended_Pictographic}/u.test(s); }
 
@@ -367,14 +368,14 @@ function render(){
   // 설치 안내
   if(!isStandalone() && !localStorage.getItem(LS.banner)){
     const b=document.createElement('div'); b.className='banner';
-    b.innerHTML = '<div><b>홈 화면에 추가해 보세요</b>'+installText()+'</div>';
+    b.innerHTML = '<div><b>홈 화면에 추가해 보세요</b>'+installText().replace(/^<br>/,'')+'</div>';
     const x=document.createElement('button'); x.className='x'; x.textContent='×'; x.onclick=()=>{ localStorage.setItem(LS.banner,'1'); render(); };
     b.appendChild(x); main.appendChild(b);
   }
   // 공용
   const sg = [];
   shared.forEach(l=>{ let g=sg.find(x=>x.name===l.g); if(!g){ g={name:l.g, links:[]}; sg.push(g);} g.links.push(l); });
-  sg.forEach(g=>main.appendChild(section(g.name, '공용', g.links, false)));
+  sg.forEach(g=>main.appendChild(section(g.name, g.name==='공용'?'':'공용', g.links, false)));
   // 내 링크
   data.groups.forEach(g=>main.appendChild(section(g.name, '', data.links.filter(l=>l.g===g.id), true, g.id)));
 }
@@ -435,7 +436,7 @@ async function fetchTitle(u){
     const r = await api({a:'title', url});
     if(my!==titleReq) return;
     $('titleHint').textContent='';
-    if(r.ok && r.title && !titleTouched){ cur.t = r.title.slice(0,30); $('fTitle').value = cur.t; updatePreview(); }
+    if(r.ok && r.title && !titleTouched){ cur.t = shortTitle(r.title); $('fTitle').value = cur.t; updatePreview(); }
   }catch(e){ if(my===titleReq) $('titleHint').textContent=''; }
 }
 $('fUrl').addEventListener('change', ()=>{ cur.u = safeUrl($('fUrl').value) || $('fUrl').value.trim(); fetchTitle(cur.u); updatePreview(); });
