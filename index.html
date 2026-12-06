@@ -150,7 +150,7 @@ body.dragging .grid[data-gid]{outline:2px dashed var(--accent);outline-offset:-3
       <div class="seg" style="flex:1"><button data-mode="auto" class="on">자동</button><button data-mode="text">이모지·글자</button></div>
     </div>
     <div id="textIcon" class="hidden">
-      <input class="inp" id="fIcon" maxlength="4" placeholder="예: 🛒 또는 재고">
+      <input class="inp" id="fIcon" maxlength="10" placeholder="예: 🛒, 재고, 재고 조회">
       <div class="colors" id="colors"></div>
     </div>
   </div>
@@ -343,13 +343,43 @@ async function pull(){
 }
 
 /* ---------- 화면 ---------- */
+// 아이콘 안 글자: 길이에 맞춰 줄 수와 크기를 골라 최대한 크게
+function fitIconText(txt){
+  const chars = Array.from(txt);
+  const ctx = fitIconText.ctx || (fitIconText.ctx = document.createElement('canvas').getContext('2d'));
+  ctx.font = '700 100px ' + getComputedStyle(document.body).fontFamily;
+  const W = 46, H = 46, LH = 1.1, MAX = 24, MIN = 8;
+  const cands = [];
+  for(let k=1; k<=Math.min(4, chars.length); k++){
+    const per = Math.ceil(chars.length / k), lines = [];
+    for(let i=0; i<chars.length; i+=per) lines.push(chars.slice(i, i+per).join('').trim());
+    cands.push(lines.filter(Boolean));
+  }
+  const words = txt.split(/\s+/);
+  if(words.length>1 && words.length<=4) cands.push(words);
+  let best = null;
+  for(const lines of cands){
+    const w = Math.max(...lines.map(l=>ctx.measureText(l).width)) / 100;
+    const size = Math.min(MAX, W / w, H / (lines.length * LH));
+    const score = lines === words ? size * 1.25 : size; // 띄어쓰기대로 나누는 쪽을 우선
+    if(!best || score > best.score + 0.5 || (Math.abs(score - best.score) <= 0.5 && lines.length < best.lines.length)) best = {size, score, lines};
+  }
+  best.size = Math.max(MIN, Math.floor(best.size * 10) / 10);
+  return best;
+}
+function isPureEmoji(s){ return Array.from(s).length<=4 && /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|️|‍|\s)+$/u.test(s); }
 function iconEl(link){
   const d = document.createElement('div'); d.className='ico';
-  const txt = (link.i||'').trim();
+  const txt = (link.i||'').trim().replace(/\s+/g,' ');
   const letterTile = ()=>{ d.innerHTML=''; d.classList.remove('emoji'); d.style.background = link.c || colorFor(link.t||link.u); d.textContent = Array.from(link.t||hostOf(link.u)||'?')[0].toUpperCase(); };
   if(txt){
-    if(isEmoji(txt)){ d.classList.add('emoji'); d.style.background = link.c || '#eef0f3'; d.textContent = txt; }
-    else { d.style.background = link.c || colorFor(link.t||link.u); d.textContent = Array.from(txt).slice(0,2).join(''); d.style.fontSize = Array.from(txt).length>1?'17px':'22px'; }
+    if(isPureEmoji(txt)){ d.classList.add('emoji'); d.style.background = link.c || '#eef0f3'; d.textContent = txt; }
+    else {
+      const f = fitIconText(txt);
+      d.style.background = link.c || colorFor(link.t||link.u);
+      d.style.fontSize = f.size + 'px'; d.style.lineHeight = '1.1'; d.style.whiteSpace = 'pre'; d.style.textAlign = 'center'; d.style.letterSpacing = '-0.02em';
+      d.textContent = f.lines.join('\n');
+    }
     return d;
   }
   const h = hostOf(link.u);
@@ -368,6 +398,8 @@ function tileEl(link, mine){
   a.href = link.u; a.target='_blank'; a.rel='noopener';
   a.appendChild(iconEl(link));
   const l = document.createElement('div'); l.className='lbl'; l.textContent = link.t || hostOf(link.u);
+  const ln = Array.from(l.textContent).length; // 이름이 길면 글씨를 조금 줄여 더 많이 보이게
+  if(ln > 14) { l.style.fontSize = '10px'; l.style.letterSpacing = '-0.03em'; } else if(ln > 9) { l.style.fontSize = '11px'; l.style.letterSpacing = '-0.02em'; }
   a.appendChild(l);
   a.draggable = false;
   a.addEventListener('dragstart', e=>e.preventDefault());
